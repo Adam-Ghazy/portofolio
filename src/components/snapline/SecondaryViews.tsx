@@ -9,7 +9,9 @@ import {
 import type {
   PortfolioExperience,
   PortfolioProfile,
+  PortfolioStat,
   PortfolioToolkitItem,
+  SectionCopy,
 } from "./usePortfolioData";
 import {
   FaqAccordion,
@@ -51,12 +53,16 @@ export function useWibTime() {
    ========================================================================== */
 export function AboutView({
   profile,
+  sectionCopy,
   experiences,
+  stats,
   toolkit,
   onNavigate,
 }: {
   profile: PortfolioProfile;
+  sectionCopy: SectionCopy;
   experiences: PortfolioExperience[];
+  stats: PortfolioStat[];
   toolkit: PortfolioToolkitItem[];
   onNavigate: (p: SnaplinePage) => void;
 }) {
@@ -67,7 +73,7 @@ export function AboutView({
         <div className="lg:col-span-7">
           <Reveal>
             <h1 className="text-[52px] sm:text-[84px] xl:text-[112px] font-semibold leading-[0.98] tracking-[-0.06em] text-[#0a0a0a]">
-              <SmartGuides wideHorizontal>About me</SmartGuides>
+              <SmartGuides wideHorizontal>{profile.aboutHeading}</SmartGuides>
             </h1>
             <p className="mt-8 text-[22px] sm:text-[28px] font-medium leading-[1.32] tracking-[-0.03em]">
               <span className="text-[#0a0a0a]">{profile.aboutBioPrimary} </span>
@@ -125,7 +131,6 @@ export function AboutView({
               className="snp-fan-card snp-fan-center relative z-10 h-[340px] w-[256px] rounded-[24px] border-[6px] border-white bg-white overflow-hidden"
               style={{ transform: "rotate(2deg)" }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={profile.photoUrl}
                 alt={profile.fullName}
@@ -140,18 +145,13 @@ export function AboutView({
         </div>
       </div>
 
-      {/* 4-Metric Engineering Strip */}
+      {/* 4-Metric Engineering Strip (Synced with /api/about-stats) */}
       <Reveal>
         <div className="mt-24 grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-[#0a0a0a]/10 py-10">
-          {[
-            { num: "1+", label: "Year production engineering" },
-            { num: "15+", label: "Shipped apps, portals & APIs" },
-            { num: "99.9%", label: "Target production uptime" },
-            { num: "4", label: "Core stacks (Mobile → API)" },
-          ].map((m) => (
-            <div key={m.label}>
+          {stats.map((m) => (
+            <div key={`${m.value}-${m.label}`}>
               <p className="snp-tabular text-[44px] sm:text-[54px] font-semibold leading-none tracking-[-0.05em] text-[#0a0a0a]">
-                {m.num}
+                {m.value}
               </p>
               <p className="mt-2.5 text-[14px] text-[#605f5f]">{m.label}</p>
             </div>
@@ -164,7 +164,7 @@ export function AboutView({
         <Reveal>
           <div className="flex items-baseline justify-between mb-10">
             <h2 className="text-[36px] sm:text-[48px] font-semibold tracking-[-0.045em] text-[#0a0a0a]">
-              Experience &amp; Background
+              {sectionCopy.experienceTitle}
             </h2>
             <span className="font-mono text-[12px] text-[#8a8a8a]">2021 - NOW</span>
           </div>
@@ -196,7 +196,7 @@ export function AboutView({
       <section className="mt-24">
         <Reveal>
           <h2 className="text-[36px] sm:text-[48px] font-semibold tracking-[-0.045em] text-[#0a0a0a] mb-10">
-            Tech stack &amp; tools
+            {sectionCopy.skillsTitle}
           </h2>
         </Reveal>
 
@@ -367,7 +367,13 @@ export function JournalView() {
 /* ==========================================================================
    3. Contact Page (/contact)
    ========================================================================== */
-export function ContactView({ profile }: { profile: PortfolioProfile }) {
+export function ContactView({
+  profile,
+  sectionCopy,
+}: {
+  profile: PortfolioProfile;
+  sectionCopy: SectionCopy;
+}) {
   const wibTime = useWibTime();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -422,11 +428,10 @@ export function ContactView({ profile }: { profile: PortfolioProfile }) {
         <div className="lg:col-span-6">
           <Reveal>
             <h1 className="text-[52px] sm:text-[80px] xl:text-[104px] font-semibold leading-[0.98] tracking-[-0.06em] text-[#0a0a0a]">
-              <SmartGuides wideHorizontal>Get in touch</SmartGuides>
+              <SmartGuides wideHorizontal>{sectionCopy.contactTitle}</SmartGuides>
             </h1>
             <p className="mt-7 max-w-[460px] text-[16px] leading-[1.6] text-[#605f5f]">
-              Need a developer to ship a Flutter app, Next.js product, or Laravel API, or hiring
-              for your engineering team? Drop a short brief and I&apos;ll reply within 24 hours.
+              {sectionCopy.contactSubtitle}
             </p>
 
             <a
@@ -440,7 +445,7 @@ export function ContactView({ profile }: { profile: PortfolioProfile }) {
               {[
                 { label: "BASED IN", value: profile.location },
                 { label: "LOCAL TIME", value: `${wibTime} WIB` },
-                { label: "AVAILABILITY", value: "Open for projects & full-time" },
+                { label: "AVAILABILITY", value: sectionCopy.contactAvailability },
               ].map((row) => (
                 <div
                   key={row.label}

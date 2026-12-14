@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminShell } from '@/components/admin/admin-shell'
+import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -47,49 +47,79 @@ const emptyForm = {
   image_url: '',
 }
 
-const SECTION_GUIDES: Record<string, { label: string; desc: string }> = {
+const SECTION_GUIDES: Record<string, { label: string; desc: string; target: string }> = {
   hero: {
     label: 'Hero',
-    desc: 'Homepage hero: name, role line, and profile photo.',
+    desc: 'Landing page hero: display name, intro paragraph, role line, and portrait photo.',
+    target: 'Home Hero',
   },
   about: {
-    label: 'About (Overview)',
-    desc: 'Overview paragraphs on the homepage under the hero.',
+    label: 'About',
+    desc: 'Scroll-reveal statement on Home plus primary and secondary bio on About view.',
+    target: 'Home + About',
   },
   projects: {
     label: 'Projects',
-    desc: 'Heading + description for the Projects block on the homepage.',
+    desc: 'Heading and subtitle for the Selected Projects section.',
+    target: 'Home + Projects',
+  },
+  services: {
+    label: 'Services',
+    desc: 'Heading and intro copy for the What I can build for you capabilities grid.',
+    target: 'Home Capabilities',
+  },
+  process: {
+    label: 'Process',
+    desc: 'Heading and intro copy for the delivery workflow section.',
+    target: 'Home Workflow',
+  },
+  notes: {
+    label: 'Notes',
+    desc: 'Heading and intro copy for the engineering notes preview.',
+    target: 'Home + Notes',
   },
   experience: {
     label: 'Experience',
-    desc: 'Heading + description for the Experience block on the homepage.',
+    desc: 'Heading and subtitle for the Experience & Background timeline.',
+    target: 'About Timeline',
   },
   education: {
     label: 'Education',
-    desc: 'Heading for Education, description doubles as the Certification block label on the homepage.',
+    desc: 'Heading for Education and certification details.',
+    target: 'About Timeline',
   },
   skills: {
     label: 'Skills',
-    desc: 'Heading + description for the Skills page and Tools block on the homepage.',
+    desc: 'Heading and subtitle for the Tech stack & tools section.',
+    target: 'About Stack',
   },
   contact: {
     label: 'Contact',
-    desc: 'Heading + subtitle on the contact page.',
+    desc: 'Heading, intro copy, and availability line on the Contact page.',
+    target: 'Contact Page',
+  },
+  footer: {
+    label: 'Footer CTA',
+    desc: 'Footer display headline (keep max 3 words for 1 line) and short subtitle.',
+    target: 'Global Footer',
   },
 }
 
 /**
- * Which fields the frontend actually renders per slug. Keeps the CMS form in
- * sync with what is displayed — no dead inputs for fields that are never read.
+ * Which fields the new landing page renders per slug.
  */
 const SECTION_FIELDS: Record<string, { title: boolean; subtitle: boolean; content: boolean; image: boolean }> = {
-  hero: { title: true, subtitle: false, content: true, image: true },
+  hero: { title: true, subtitle: true, content: true, image: true },
   about: { title: true, subtitle: true, content: true, image: false },
   projects: { title: true, subtitle: true, content: false, image: false },
+  services: { title: true, subtitle: true, content: false, image: false },
+  process: { title: true, subtitle: true, content: false, image: false },
+  notes: { title: true, subtitle: true, content: false, image: false },
   experience: { title: true, subtitle: true, content: false, image: false },
   education: { title: true, subtitle: false, content: true, image: false },
   skills: { title: true, subtitle: true, content: false, image: false },
-  contact: { title: true, subtitle: true, content: false, image: false },
+  contact: { title: true, subtitle: true, content: true, image: false },
+  footer: { title: true, subtitle: true, content: false, image: false },
 }
 
 export default function SectionsPage() {
@@ -257,19 +287,22 @@ export default function SectionsPage() {
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">{sections.length} records</p>
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setFormData(emptyForm)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
-            Add Section
-          </Button>
-        </div>
+        <AdminPageHeader
+          title="Sections"
+          description="Edit headings, copy, and hero photo synced directly to your landing page."
+          actions={
+            <Button
+              onClick={() => {
+                setEditing(null)
+                setFormData(emptyForm)
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
+              Add Section
+            </Button>
+          }
+        />
 
         <FormModal
           open={formOpen}
@@ -348,8 +381,8 @@ export default function SectionsPage() {
                     en: 'Description (EN)',
                   }
                   const contentLabels: Record<'id' | 'en', string> = {
-                    id: formData.slug === 'hero' ? 'Role / Posisi (ID)' : formData.slug === 'education' ? 'Label Blok Sertifikasi (ID)' : 'Paragraf (ID)',
-                    en: formData.slug === 'hero' ? 'Role / Position Line (EN)' : formData.slug === 'education' ? 'Certification Block Label (EN)' : 'Paragraph (EN)',
+                    id: formData.slug === 'hero' ? 'Role / Posisi (ID)' : formData.slug === 'contact' ? 'Status Ketersediaan (ID)' : formData.slug === 'education' ? 'Label Blok Sertifikasi (ID)' : 'Paragraf Kedua (ID)',
+                    en: formData.slug === 'hero' ? 'Role / Position Line (EN)' : formData.slug === 'contact' ? 'Availability Line (EN)' : formData.slug === 'education' ? 'Certification Block Label (EN)' : 'Second Paragraph (EN)',
                   }
                   return (
                     <>
@@ -512,8 +545,13 @@ export default function SectionsPage() {
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center gap-2">
+                        <div className="mb-1 flex flex-wrap items-center gap-2">
                           <Badge variant="secondary">{section.slug}</Badge>
+                          {SECTION_GUIDES[section.slug] ? (
+                            <Badge variant="active">{SECTION_GUIDES[section.slug].target}</Badge>
+                          ) : (
+                            <Badge variant="draft">Unused on landing</Badge>
+                          )}
                           {section.image_url && (
                             <span className="flex items-center gap-1 text-label-md text-muted-foreground">
                               <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} /> photo

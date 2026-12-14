@@ -8,7 +8,6 @@ import { ProjectVisual } from "./Visuals";
 function ProjectMedia({ project }: { project: ProjectItem }) {
   if (project.imageUrl) {
     return (
-      /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={project.imageUrl}
         alt={project.title}

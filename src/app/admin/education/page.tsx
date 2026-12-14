@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminShell } from '@/components/admin/admin-shell'
+import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -313,11 +313,10 @@ export default function EducationAdminPage() {
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">
-            {educationList.length} degrees · {certList.length} certifications
-          </p>
-        </div>
+        <AdminPageHeader
+          title="Education & Certifications"
+          description={`${educationList.length} degrees and ${certList.length} certifications displayed on your About timeline.`}
+        />
 
         <Tabs
           value={activeTab}

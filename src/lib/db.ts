@@ -1,13 +1,88 @@
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 
 const dbPath = path.join(process.cwd(), 'data', 'portfolio.db');
 let db: Database.Database;
 
+function normalizeParams(args: unknown[]): unknown[] {
+  return args.map((v) => (v === undefined ? null : v));
+}
+
+function toPlainRow<T>(row: T): T {
+  if (!row || typeof row !== 'object') return row;
+  return { ...(row as Record<string, unknown>) } as T;
+}
+
+function openDatabase(filePath: string): Database.Database {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const BetterSqlite3 = require('better-sqlite3') as typeof Database;
+    return new BetterSqlite3(filePath);
+  } catch {
+    // Fallback to Node.js built-in node:sqlite when better-sqlite3 ABI mismatches (e.g. Node 26+)
+    const getBuiltin = (process as unknown as {
+      getBuiltinModule?: (id: string) => unknown;
+    }).getBuiltinModule;
+    const sqliteMod = (getBuiltin?.('node:sqlite') ??
+      (eval('require') as NodeRequire)('node:sqlite')) as {
+      DatabaseSync: new (p: string) => {
+        exec: (sql: string) => void;
+        prepare: (sql: string) => {
+          get: (...args: unknown[]) => unknown;
+          all: (...args: unknown[]) => unknown[];
+          run: (...args: unknown[]) => { changes: number | bigint; lastInsertRowid: number | bigint };
+        };
+      };
+    };
+    const raw = new sqliteMod.DatabaseSync(filePath);
+    const adapter = {
+      pragma(sql: string) {
+        raw.exec(`PRAGMA ${sql}`);
+      },
+      exec(sql: string) {
+        raw.exec(sql);
+        return adapter;
+      },
+      prepare(sql: string) {
+        const stmt = raw.prepare(sql);
+        return {
+          get(...args: unknown[]) {
+            return toPlainRow(stmt.get(...normalizeParams(args)));
+          },
+          all(...args: unknown[]) {
+            return stmt.all(...normalizeParams(args)).map((r) => toPlainRow(r));
+          },
+          run(...args: unknown[]) {
+            const res = stmt.run(...normalizeParams(args));
+            return {
+              changes: Number(res.changes ?? 0),
+              lastInsertRowid: Number(res.lastInsertRowid ?? 0),
+            };
+          },
+        };
+      },
+      transaction<F extends (...args: any[]) => any>(fn: F): F {
+        return ((...args: Parameters<F>) => {
+          raw.exec('BEGIN');
+          try {
+            const result = fn(...args);
+            raw.exec('COMMIT');
+            return result;
+          } catch (err) {
+            raw.exec('ROLLBACK');
+            throw err;
+          }
+        }) as F;
+      },
+    };
+    return adapter as unknown as Database.Database;
+  }
+}
+
 function getDb(): Database.Database {
   if (!db) {
-    db = new Database(dbPath);
+    db = openDatabase(dbPath);
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
     initTables();

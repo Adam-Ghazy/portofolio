@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminShell } from '@/components/admin/admin-shell'
+import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -274,20 +274,23 @@ export default function ExperiencesPage() {
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">{experiences.length} records</p>
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setFormData(emptyForm)
-              setSystemsList([])
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
-            Add Experience
-          </Button>
-        </div>
+        <AdminPageHeader
+          title="Experience"
+          description={`${experiences.length} career roles synced to your About timeline.`}
+          actions={
+            <Button
+              onClick={() => {
+                setEditing(null)
+                setFormData(emptyForm)
+                setSystemsList([])
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
+              Add Experience
+            </Button>
+          }
+        />
 
         <FormModal
           open={formOpen}

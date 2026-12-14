@@ -156,3 +156,18 @@ export async function GET(request: NextRequest) {
   const messages = db.prepare('SELECT * FROM messages ORDER BY created_at DESC').all();
   return NextResponse.json(messages);
 }
+
+export async function DELETE(request: NextRequest) {
+  const auth = requireAuth(request);
+  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get('id');
+  if (!id || !/^\d+$/.test(id)) {
+    return NextResponse.json({ error: 'Valid message id is required' }, { status: 400 });
+  }
+
+  const db = getDb();
+  db.prepare('DELETE FROM messages WHERE id = ?').run(Number(id));
+  return NextResponse.json({ success: true });
+}

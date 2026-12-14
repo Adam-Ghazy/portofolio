@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminShell } from '@/components/admin/admin-shell'
+import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,17 +19,12 @@ export default function SettingsPage() {
     site_title: '',
     site_description: '',
     site_description_id: '',
-    hero_meta: '',
-    hero_meta_id: '',
     footer_tagline: '',
     footer_tagline_id: '',
-    status_left: '',
-    status_left_id: '',
-    status_right: '',
-    status_right_id: '',
     email: '',
     phone: '',
     linkedin: '',
+    github: '',
     location: '',
   })
 
@@ -41,17 +36,12 @@ export default function SettingsPage() {
           site_title: data.site_title ?? '',
           site_description: data.site_description ?? '',
           site_description_id: data.site_description_id ?? '',
-          hero_meta: data.hero_meta ?? '',
-          hero_meta_id: data.hero_meta_id ?? '',
           footer_tagline: data.footer_tagline ?? '',
           footer_tagline_id: data.footer_tagline_id ?? '',
-          status_left: data.status_left ?? '',
-          status_left_id: data.status_left_id ?? '',
-          status_right: data.status_right ?? '',
-          status_right_id: data.status_right_id ?? '',
           email: data.email ?? '',
           phone: data.phone ?? '',
           linkedin: data.linkedin ?? '',
+          github: data.github ?? '',
           location: data.location ?? '',
         })
       })
@@ -74,16 +64,14 @@ export default function SettingsPage() {
         return data.translatedText || text
       }
 
-      const [enDesc, enMeta, enTagline] = await Promise.all([
+      const [enDesc, enTagline] = await Promise.all([
         formData.site_description_id ? translateField(formData.site_description_id) : Promise.resolve(formData.site_description),
-        formData.hero_meta_id ? translateField(formData.hero_meta_id) : Promise.resolve(formData.hero_meta),
         formData.footer_tagline_id ? translateField(formData.footer_tagline_id) : Promise.resolve(formData.footer_tagline),
       ])
 
       setFormData((prev) => ({
         ...prev,
         site_description: enDesc || prev.site_description,
-        hero_meta: enMeta || prev.hero_meta,
         footer_tagline: enTagline || prev.footer_tagline,
       }))
       toast.success('Successfully translated Indonesian to English')
@@ -102,17 +90,12 @@ export default function SettingsPage() {
         ...formData,
         site_description: formData.site_description || formData.site_description_id,
         site_description_id: formData.site_description_id || formData.site_description,
-        hero_meta: formData.hero_meta || formData.hero_meta_id,
-        hero_meta_id: formData.hero_meta_id || formData.hero_meta,
         footer_tagline: formData.footer_tagline || formData.footer_tagline_id,
         footer_tagline_id: formData.footer_tagline_id || formData.footer_tagline,
-        status_left: formData.status_left || formData.status_left_id,
-        status_left_id: formData.status_left_id || formData.status_left,
-        status_right: formData.status_right || formData.status_right_id,
-        status_right_id: formData.status_right_id || formData.status_right,
         email: formData.email,
         phone: formData.phone,
         linkedin: formData.linkedin,
+        github: formData.github,
         location: formData.location,
       }
 
@@ -164,24 +147,25 @@ export default function SettingsPage() {
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">Site-wide configuration</p>
-        </div>
+        <AdminPageHeader
+          title="Settings"
+          description="Global site metadata, social links, contact info, and admin security."
+        />
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <CardTitle>Site Information</CardTitle>
-                  <CardDescription>Content shown across the portfolio</CardDescription>
+                  <CardDescription>Synced with your landing page footer and contact view</CardDescription>
                 </div>
                 <LangTabs value={activeLangTab} onChange={setActiveLangTab} />
               </div>
               <AutoTranslateButton
                 onClick={handleAutoTranslate}
                 busy={isTranslating}
-                disabled={isTranslating || (!formData.site_description_id && !formData.hero_meta_id && !formData.footer_tagline_id)}
+                disabled={isTranslating || (!formData.site_description_id && !formData.footer_tagline_id)}
               />
             </CardHeader>
             <CardContent>
@@ -211,16 +195,6 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="hero_meta_id">Hero Meta Line (ID)</Label>
-                        <Input
-                          id="hero_meta_id"
-                          placeholder="pengembang web junior · flutter, react & laravel · siap bekerja"
-                          value={formData.hero_meta_id}
-                          onChange={(e) => setFormData({ ...formData, hero_meta_id: e.target.value })}
-                        />
-                      </div>
-
-                      <div className="space-y-2">
                         <Label htmlFor="footer_tagline_id">Tagline Footer (ID)</Label>
                         <Input
                           id="footer_tagline_id"
@@ -243,16 +217,6 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="hero_meta">Hero Meta Line (EN)</Label>
-                        <Input
-                          id="hero_meta"
-                          placeholder="junior software developer · flutter, react & laravel · open to work"
-                          value={formData.hero_meta}
-                          onChange={(e) => setFormData({ ...formData, hero_meta: e.target.value })}
-                        />
-                      </div>
-
-                      <div className="space-y-2">
                         <Label htmlFor="footer_tagline">Footer Tagline (EN)</Label>
                         <Input
                           id="footer_tagline"
@@ -264,28 +228,9 @@ export default function SettingsPage() {
                     </>
                   )}
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="status_left">Status Bar (Left)</Label>
-                      <Input
-                        id="status_left"
-                        value={formData.status_left}
-                        onChange={(e) => setFormData({ ...formData, status_left: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="status_right">Status Bar (Right)</Label>
-                      <Input
-                        id="status_right"
-                        value={formData.status_right}
-                        onChange={(e) => setFormData({ ...formData, status_right: e.target.value })}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 rounded-[12px] border border-border p-3">
-                    <p className="text-label-section uppercase text-muted-foreground">Contact Info</p>
-                    <p className="text-label-md text-muted-foreground">Shown in the site footer and on the contact page.</p>
+                  <div className="space-y-3 rounded-[12px] border border-border bg-muted/25 p-4">
+                    <p className="text-label-section uppercase text-muted-foreground">Contact &amp; Social Links</p>
+                    <p className="text-label-md text-muted-foreground">Displayed in the dark footer island and on the Contact page.</p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="email">E-mail</Label>
@@ -307,6 +252,16 @@ export default function SettingsPage() {
                         />
                       </div>
                       <div className="space-y-2">
+                        <Label htmlFor="github">GitHub URL</Label>
+                        <Input
+                          id="github"
+                          type="url"
+                          placeholder="https://github.com/username"
+                          value={formData.github}
+                          onChange={(e) => setFormData({ ...formData, github: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
                         <Label htmlFor="linkedin">LinkedIn URL</Label>
                         <Input
                           id="linkedin"
@@ -316,11 +271,11 @@ export default function SettingsPage() {
                           onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
                         />
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-2 sm:col-span-2">
                         <Label htmlFor="location">Location</Label>
                         <Input
                           id="location"
-                          placeholder="City, Country"
+                          placeholder="Madiun, Indonesia"
                           value={formData.location}
                           onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                         />

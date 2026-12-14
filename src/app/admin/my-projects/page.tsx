@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminShell } from '@/components/admin/admin-shell'
+import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -319,19 +319,22 @@ export default function ProjectsPage() {
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">{projects.length} records</p>
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setFormData(emptyForm)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
-            Add Project
-          </Button>
-        </div>
+        <AdminPageHeader
+          title="Projects"
+          description={`${projects.length} projects managed for your Selected Projects grid and Case Studies.`}
+          actions={
+            <Button
+              onClick={() => {
+                setEditing(null)
+                setFormData(emptyForm)
+                setFormOpen(true)
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
+              Add Project
+            </Button>
+          }
+        />
 
         <FormModal
           open={formOpen}

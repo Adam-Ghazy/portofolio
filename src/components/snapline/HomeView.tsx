@@ -10,7 +10,7 @@ import {
   type ProjectItem,
   type SnaplinePage,
 } from "./data";
-import type { PortfolioProfile } from "./usePortfolioData";
+import type { PortfolioProfile, SectionCopy } from "./usePortfolioData";
 import {
   RadialButton,
   Reveal,
@@ -21,6 +21,7 @@ import { JournalVisual, ProcessVisual, ProjectVisual, ServiceVisual } from "./Vi
 
 interface HomeViewProps {
   profile: PortfolioProfile;
+  sectionCopy: SectionCopy;
   projects: ProjectItem[];
   coreStack: string[];
   onNavigate: (page: SnaplinePage) => void;
@@ -154,7 +155,6 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
             backgroundColor: isDragging ? "rgba(214,255,63,0.12)" : undefined,
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={photoUrl}
             alt={fullName}
@@ -248,6 +248,7 @@ function PipelineNoodle({ direction, label }: { direction: "ltr" | "rtl"; label:
    ========================================================================== */
 export function HomeView({
   profile,
+  sectionCopy,
   projects,
   coreStack,
   onNavigate,
@@ -277,8 +278,7 @@ export function HomeView({
             {/* Intro */}
             <div className="relative mt-6 max-w-[510px]">
               <p className="text-[16px] leading-[1.58] text-[#605f5f]">
-                I build resilient mobile apps, fast Next.js frontends, and clean Laravel REST APIs,
-                turning messy business workflows into type-safe software that ships smoothly.
+                {profile.heroIntro}
               </p>
             </div>
 
@@ -319,7 +319,7 @@ export function HomeView({
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              Selected projects
+              {sectionCopy.projectsTitle}
             </h2>
             <RadialButton variant="outline" onClick={() => onNavigate("work")}>
               All projects
@@ -340,7 +340,6 @@ export function HomeView({
                     style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
                   >
                     {project.imageUrl ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={project.imageUrl}
                         alt={project.title}
@@ -384,7 +383,6 @@ export function HomeView({
                   style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
                 >
                   <div className="relative aspect-[4/4.7] w-full overflow-hidden bg-[#d6ff3f]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={profile.photoUrl}
                       alt={profile.fullName}
@@ -433,11 +431,10 @@ export function HomeView({
         <Reveal>
           <div className="max-w-[590px] mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              What I can build for you
+              {sectionCopy.servicesTitle}
             </h2>
             <p className="mt-4 text-[16px] leading-[1.55] text-[#605f5f]">
-              End-to-end engineering from mobile screens to backend APIs, written to stay readable
-              and fast long after launch day.
+              {sectionCopy.servicesSubtitle}
             </p>
           </div>
         </Reveal>
@@ -477,11 +474,10 @@ export function HomeView({
         <Reveal>
           <div className="max-w-[600px] mb-10 lg:mb-12">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              How I take code to production
+              {sectionCopy.processTitle}
             </h2>
             <p className="mt-4 text-[16px] leading-[1.55] text-[#605f5f]">
-              A clear engineering path from schema design to deployment, wired like a delivery
-              pipeline.
+              {sectionCopy.processSubtitle}
             </p>
           </div>
         </Reveal>
@@ -531,7 +527,7 @@ export function HomeView({
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              Notes on code &amp; architecture
+              {sectionCopy.notesTitle}
             </h2>
             <RadialButton variant="outline" onClick={() => onNavigate("journal")}>
               All notes

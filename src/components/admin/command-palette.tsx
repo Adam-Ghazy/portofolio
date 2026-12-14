@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ExternalLink, LogOut } from 'lucide-react'
+import { ExternalLink, LogOut, Settings } from 'lucide-react'
 
 import {
   CommandDialog,
@@ -56,7 +56,7 @@ export function CommandPalette({
         <CommandSeparator />
         <CommandGroup heading="Actions">
           <CommandItem onSelect={() => go('/admin/settings')}>
-            <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+            <Settings className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
             Account settings
           </CommandItem>
           <CommandItem

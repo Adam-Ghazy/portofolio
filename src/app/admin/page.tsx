@@ -3,17 +3,21 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
+  ArrowUpRight,
   BarChart3,
   Briefcase,
   Building2,
+  CheckCircle2,
   FileText,
   GraduationCap,
-  TrendingUp,
+  Mail,
+  Settings,
   Wrench,
 } from 'lucide-react'
 
 import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface DashboardStats {
@@ -24,6 +28,7 @@ interface DashboardStats {
   stats: number
   education: number
   certifications: number
+  messages: number
 }
 
 export default function AdminDashboard() {
@@ -35,125 +40,219 @@ export default function AdminDashboard() {
     stats: 0,
     education: 0,
     certifications: 0,
+    messages: 0,
   })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const safeArr = (url: string) =>
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((d) => (Array.isArray(d) ? d.length : 0))
+        .catch(() => 0)
+
     Promise.all([
-      fetch('/api/sections').then(r => r.json()),
-      fetch('/api/experiences').then(r => r.json()),
-      fetch('/api/projects').then(r => r.json()),
-      fetch('/api/skills').then(r => r.json()),
-      fetch('/api/about-stats').then(r => r.json()),
-      fetch('/api/education').then(r => r.json()),
-      fetch('/api/certifications').then(r => r.json()),
+      safeArr('/api/sections'),
+      safeArr('/api/experiences'),
+      safeArr('/api/projects'),
+      safeArr('/api/skills'),
+      safeArr('/api/about-stats'),
+      safeArr('/api/education'),
+      safeArr('/api/certifications'),
+      safeArr('/api/contact'),
     ])
-      .then(([sections, experiences, projects, skills, statsData, eduData, certData]) => {
+      .then(([sections, experiences, projects, skills, statsCount, education, certifications, messages]) => {
         setStats({
-          sections: Array.isArray(sections) ? sections.length : 0,
-          experiences: Array.isArray(experiences) ? experiences.length : 0,
-          projects: Array.isArray(projects) ? projects.length : 0,
-          skills: Array.isArray(skills) ? skills.length : 0,
-          stats: Array.isArray(statsData) ? statsData.length : 0,
-          education: Array.isArray(eduData) ? eduData.length : 0,
-          certifications: Array.isArray(certData) ? certData.length : 0,
+          sections,
+          experiences,
+          projects,
+          skills,
+          stats: statsCount,
+          education,
+          certifications,
+          messages,
         })
       })
-      .catch(console.error)
       .finally(() => setLoading(false))
   }, [])
 
-  // KPI summaries sit above the records they summarise.
   const cards = [
-    { title: 'Sections', description: 'Content sections', value: stats.sections, icon: FileText, href: '/admin/sections' },
-    { title: 'Experience', description: 'Work & internship history', value: stats.experiences, icon: Building2, href: '/admin/experiences' },
-    { title: 'Projects', description: 'Portfolio projects', value: stats.projects, icon: Briefcase, href: '/admin/my-projects' },
-    { title: 'Education & Certs', description: `${stats.education} degrees · ${stats.certifications} ${stats.certifications === 1 ? 'certification' : 'certifications'}`, value: stats.education + stats.certifications, icon: GraduationCap, href: '/admin/education' },
-    { title: 'Skills', description: 'Skill offerings', value: stats.skills, icon: Wrench, href: '/admin/skills' },
-    { title: 'Stats', description: 'About statistics', value: stats.stats, icon: BarChart3, href: '/admin/stats' },
+    {
+      title: 'Sections',
+      description: 'Hero, About, Services, Footer copy',
+      value: stats.sections,
+      icon: FileText,
+      href: '/admin/sections',
+    },
+    {
+      title: 'Projects',
+      description: 'Featured work & case studies',
+      value: stats.projects,
+      icon: Briefcase,
+      href: '/admin/my-projects',
+    },
+    {
+      title: 'Messages',
+      description: 'Contact form enquiries',
+      value: stats.messages,
+      icon: Mail,
+      href: '/admin/messages',
+    },
+    {
+      title: 'Experience',
+      description: 'Work & internship history',
+      value: stats.experiences,
+      icon: Building2,
+      href: '/admin/experiences',
+    },
+    {
+      title: 'Skills & Stack',
+      description: 'Core stack & tools matrix',
+      value: stats.skills,
+      icon: Wrench,
+      href: '/admin/skills',
+    },
+    {
+      title: 'Stats & Education',
+      description: `${stats.stats} metrics, ${stats.education} degrees, ${stats.certifications} certs`,
+      value: stats.stats + stats.education + stats.certifications,
+      icon: GraduationCap,
+      href: '/admin/stats',
+    },
   ]
 
-  // Activity feed is derived from the record counts already fetched above —
-  // no extra API. Highest-traffic surfaces first, most recently edited unknown.
-  const activity = [
-    { label: 'Projects library', detail: `${stats.projects} case studies under management`, href: '/admin/my-projects' },
-    { label: 'Experience timeline', detail: `${stats.experiences} roles tracked`, href: '/admin/experiences' },
-    { label: 'Education & certifications', detail: `${stats.education} degrees · ${stats.certifications} certifications`, href: '/admin/education' },
-  ].filter(Boolean)
+  const landingSyncMap = [
+    {
+      block: 'Hero & Portrait Frame',
+      source: 'Sections (hero)',
+      href: '/admin/sections',
+      status: 'Synced',
+    },
+    {
+      block: 'Selected Projects & Case Studies',
+      source: `Projects (${stats.projects} records)`,
+      href: '/admin/my-projects',
+      status: 'Synced',
+    },
+    {
+      block: 'About Statement, Polaroid & Metrics',
+      source: `Sections (about) + Stats (${stats.stats})`,
+      href: '/admin/stats',
+      status: 'Synced',
+    },
+    {
+      block: 'Experience Timeline & Tech Stack',
+      source: `Experience (${stats.experiences}) + Skills (${stats.skills})`,
+      href: '/admin/experiences',
+      status: 'Synced',
+    },
+    {
+      block: 'Contact Form & Footer Links',
+      source: `Settings + Inbox (${stats.messages})`,
+      href: '/admin/settings',
+      status: 'Synced',
+    },
+  ]
 
   return (
     <AdminShell>
-      <div className="mx-auto max-w-[1400px] space-y-6">
+      <div className="mx-auto max-w-[1400px] space-y-7">
         <AdminPageHeader
           title="Dashboard"
-          description="Overview of every managed record in the portfolio."
-          actions={<Badge variant={loading ? 'pending' : 'active'}>{loading ? 'Syncing' : 'In sync'}</Badge>}
+          description="Manage every block of your developer portfolio from one calm workspace."
+          actions={
+            <div className="flex items-center gap-2.5">
+              <Badge variant={loading ? 'pending' : 'active'}>
+                {loading ? 'Syncing' : 'Live Sync Active'}
+              </Badge>
+              <Button variant="outline" size="sm" asChild>
+                <a href="/" target="_blank" rel="noopener noreferrer">
+                  Preview Landing
+                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" strokeWidth={1.6} />
+                </a>
+              </Button>
+            </div>
+          }
         />
 
-        {/* Stat cards — staggered fade-up entry */}
+        {/* KPI Grid */}
         <div className="admin-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => (
-            <Link key={card.title} href={card.href} className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
-              <Card className="h-full cursor-pointer rounded-lg border border-border bg-card p-6 transition-shadow duration-200 hover:shadow-md">
+            <Link
+              key={card.title}
+              href={card.href}
+              className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[14px]"
+            >
+              <Card className="h-full cursor-pointer rounded-[14px] border border-border bg-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-muted-foreground">{card.title}</p>
-                  <card.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+                  <p className="text-[13.5px] font-medium text-muted-foreground">{card.title}</p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-muted text-foreground transition-colors group-hover:bg-[#0a0a0a] group-hover:text-[#d6ff3f] dark:group-hover:bg-[#d6ff3f] dark:group-hover:text-[#0a0a0a]">
+                    <card.icon className="h-4 w-4" strokeWidth={1.6} />
+                  </span>
                 </div>
-                <div className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-foreground">
-                  {loading ? '—' : card.value}
+                <div className="mt-3 text-[34px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-foreground">
+                  {loading ? '...' : card.value}
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">{card.description}</p>
-                <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  Active content
-                </p>
+                <p className="mt-2.5 text-[13px] text-muted-foreground">{card.description}</p>
               </Card>
             </Link>
           ))}
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
-          {/* Recent activity / last-edited areas, from the same fetched counts */}
-          <Card className="rounded-lg border border-border bg-card">
+        <div className="grid gap-5 xl:grid-cols-12">
+          {/* Landing Page Live Binding Map */}
+          <Card className="xl:col-span-7 rounded-[14px] border border-border bg-card">
             <CardHeader>
-              <CardTitle className="text-base font-semibold">Recent activity</CardTitle>
-              <CardDescription>Areas with live content under management</CardDescription>
+              <CardTitle className="text-[16px] font-semibold">Landing Page Sync Map</CardTitle>
+              <CardDescription>
+                Every section on your redesigned homepage and which CMS module controls it
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-              {activity.map((item) => (
+              {landingSyncMap.map((item) => (
                 <Link
-                  key={item.href}
+                  key={item.block}
                   href={item.href}
-                  className="flex items-center gap-4 rounded-md border border-border px-4 py-3 transition-colors duration-200 hover:bg-accent"
+                  className="flex items-center justify-between gap-4 rounded-[10px] border border-border px-4 py-3 transition-colors duration-200 hover:bg-accent"
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
-                    <p className="truncate text-xs text-muted-foreground">{item.detail}</p>
+                    <p className="truncate text-[14px] font-medium text-foreground">{item.block}</p>
+                    <p className="truncate text-[12px] text-muted-foreground">{item.source}</p>
                   </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-status-active-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-status-active-text)]">
+                    <CheckCircle2 className="h-3 w-3" strokeWidth={1.8} />
+                    {item.status}
+                  </span>
                 </Link>
               ))}
             </CardContent>
           </Card>
 
-          <Card className="rounded-lg border border-border bg-card">
+          {/* Quick Actions & System Health */}
+          <Card className="xl:col-span-5 rounded-[14px] border border-border bg-card flex flex-col justify-between">
             <CardHeader>
-              <CardTitle className="text-base font-semibold">System</CardTitle>
-              <CardDescription>Platform the admin runs on</CardDescription>
+              <CardTitle className="text-[16px] font-semibold">Quick Actions</CardTitle>
+              <CardDescription>Jump straight to frequent portfolio updates</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-2.5">
               {[
-                { label: 'Framework', value: 'Next.js App Router' },
-                { label: 'Database', value: 'SQLite (WAL)' },
-                { label: 'Auth', value: 'JWT + httpOnly cookie' },
-              ].map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between border-b border-border py-3 last:border-b-0"
+                { label: 'Edit Hero & Section Copy', href: '/admin/sections', icon: FileText },
+                { label: 'Manage Projects & Media', href: '/admin/my-projects', icon: Briefcase },
+                { label: 'Check Contact Inbox', href: '/admin/messages', icon: Mail },
+                { label: 'Update Social & Email Links', href: '/admin/settings', icon: Settings },
+                { label: 'Edit About Metrics', href: '/admin/stats', icon: BarChart3 },
+              ].map((action) => (
+                <Link
+                  key={action.href}
+                  href={action.href}
+                  className="flex items-center justify-between rounded-[10px] border border-border px-3.5 py-2.5 text-[13.5px] font-medium text-foreground transition-colors hover:bg-accent"
                 >
-                  <span className="text-sm text-muted-foreground">{row.label}</span>
-                  <span className="text-sm font-medium text-foreground">{row.value}</span>
-                </div>
+                  <span className="inline-flex items-center gap-2.5">
+                    <action.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                    {action.label}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.6} />
+                </Link>
               ))}
             </CardContent>
           </Card>

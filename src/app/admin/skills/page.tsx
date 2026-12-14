@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AdminShell } from "@/components/admin/admin-shell";
+import { AdminPageHeader, AdminShell } from "@/components/admin/admin-shell";
 import { AutoTranslateButton, LangTabs } from "@/components/admin/lang-tabs";
 import { Button } from "@/components/ui/button";
 import {
@@ -202,26 +202,27 @@ export default function SkillsPage() {
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">
-            {skills.length} records
-          </p>
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setFormData({
-                title: "",
-                description: "",
-                description_id: "",
-                icon: "",
-              });
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
-            Add Skill
-          </Button>
-        </div>
+        <AdminPageHeader
+          title="Skills & Stack"
+          description={`${skills.length} tools synced to your Hero core stack and About toolkit grid.`}
+          actions={
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setFormData({
+                  title: "",
+                  description: "",
+                  description_id: "",
+                  icon: "",
+                });
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
+              Add Skill
+            </Button>
+          }
+        />
 
         <FormModal
           open={formOpen}

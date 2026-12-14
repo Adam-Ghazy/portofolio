@@ -21,7 +21,8 @@ import {
 import { usePortfolioData } from "./usePortfolioData";
 
 export function SnaplinePrototype() {
-  const { profile, projects, experiences, coreStack, toolkit } = usePortfolioData();
+  const { profile, sectionCopy, projects, experiences, stats, coreStack, toolkit } =
+    usePortfolioData();
   const [page, setPage] = useState<SnaplinePage>("home");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const wibTime = useWibTime();
@@ -53,6 +54,7 @@ export function SnaplinePrototype() {
         {page === "home" && (
           <HomeView
             profile={profile}
+            sectionCopy={sectionCopy}
             projects={projects}
             coreStack={coreStack}
             onNavigate={navigate}
@@ -73,13 +75,17 @@ export function SnaplinePrototype() {
         {page === "about" && (
           <AboutView
             profile={profile}
+            sectionCopy={sectionCopy}
             experiences={experiences}
+            stats={stats}
             toolkit={toolkit}
             onNavigate={navigate}
           />
         )}
         {page === "journal" && <JournalView />}
-        {page === "contact" && <ContactView profile={profile} />}
+        {page === "contact" && (
+          <ContactView profile={profile} sectionCopy={sectionCopy} />
+        )}
         {page === "404" && <NotFound404View onNavigate={navigate} />}
       </main>
 
@@ -92,11 +98,10 @@ export function SnaplinePrototype() {
                 {/* Left CTA */}
                 <div className="lg:col-span-7">
                   <h2 className="text-[42px] sm:text-[62px] xl:text-[74px] font-semibold leading-[1] tracking-[-0.055em] sm:whitespace-nowrap">
-                    <SmartGuides wideHorizontal>Let&apos;s build together.</SmartGuides>
+                    <SmartGuides wideHorizontal>{sectionCopy.footerTitle}</SmartGuides>
                   </h2>
                   <p className="mt-6 max-w-[460px] text-[15px] leading-[1.6] text-[#9a9a9a]">
-                    Looking for a developer to engineer your next mobile app, web dashboard, or API,
-                    or join your team? Let&apos;s talk architecture and timelines.
+                    {sectionCopy.footerSubtitle}
                   </p>
                   <div className="mt-8 flex flex-wrap gap-3">
                     <RadialButton variant="lime" onClick={() => navigate("contact")}>

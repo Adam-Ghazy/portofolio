@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Toaster } from '@/components/ui/sonner';
 import { ThemeToggle } from '@/components/admin/ThemeToggle';
@@ -27,25 +27,26 @@ export function LoginForm({ onLogin, loading, error }: LoginFormProps) {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-background p-4 text-foreground">
-      {/* The login screen carries the palette switch too — otherwise the only way
-          to reach dark mode is to sign in first. */}
-      <div className="absolute right-4 top-4">
+      <div className="absolute right-5 top-5">
         <ThemeToggle />
       </div>
-      <div className="w-full max-w-[380px] space-y-6">
+      <div className="w-full max-w-[390px] space-y-6">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-[12px] bg-primary text-headline-md text-primary-foreground">
-            A
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[14px] bg-[#0a0a0a] text-[17px] font-semibold text-[#d6ff3f] ring-1 ring-black/10 dark:ring-white/10">
+            A.
           </div>
-          <h1 className="text-headline-md text-foreground">Portfolio Admin</h1>
-          <p className="mt-1 text-label-md text-muted-foreground">
-            Sign in to manage site content
+          <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-foreground">
+            Adam Studio
+          </h1>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">
+            Sign in to manage your portfolio content
           </p>
         </div>
 
-        <Card>
+        <Card className="rounded-[16px] border border-border bg-card shadow-sm">
           <CardHeader>
-            <CardTitle>Sign in</CardTitle>
+            <CardTitle className="text-[16px]">Sign in</CardTitle>
+            <CardDescription>Enter your admin credentials</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -81,14 +82,14 @@ export function LoginForm({ onLogin, loading, error }: LoginFormProps) {
               )}
 
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign in'}
+                {loading ? 'Signing in...' : 'Sign in'}
               </Button>
             </form>
           </CardContent>
         </Card>
 
         <p className="text-center text-label-sm text-muted-foreground">
-          Session expires when the browser closes.
+          Protected with httpOnly JWT session cookie
         </p>
       </div>
       <Toaster />
