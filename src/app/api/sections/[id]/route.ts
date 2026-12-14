@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate } from '@/lib/translate';
+
+function isUniqueConstraintError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const msg = String((err as { message?: unknown }).message ?? '');
+  return msg.includes('UNIQUE') || msg.includes('unique');
+}
 
 export async function PUT(
   request: NextRequest,
@@ -13,35 +18,50 @@ export async function PUT(
   const db = getDb();
   const { id } = await params;
   const body = await request.json();
-  const { slug, image_url, sort_order, is_active, content, content_id } = body;
-  let { title, title_id, subtitle, subtitle_id } = body;
 
-  if (title && !title_id) title_id = await autoTranslate(title, 'en', 'id');
-  if (title_id && !title) title = await autoTranslate(title_id, 'id', 'en');
+  const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!slug || !title) {
+    return NextResponse.json({ error: 'Slug and title are required' }, { status: 400 });
+  }
 
-  if (subtitle && !subtitle_id) subtitle_id = await autoTranslate(subtitle, 'en', 'id');
-  if (subtitle_id && !subtitle) subtitle = await autoTranslate(subtitle_id, 'id', 'en');
+  const titleId = typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
+  const subtitle = typeof body.subtitle === 'string' ? body.subtitle : '';
+  const subtitleId =
+    typeof body.subtitle_id === 'string' && body.subtitle_id ? body.subtitle_id : subtitle;
+  const content = typeof body.content === 'string' ? body.content : '';
+  const contentId =
+    typeof body.content_id === 'string' && body.content_id ? body.content_id : content;
+  const imageUrl = typeof body.image_url === 'string' ? body.image_url : '';
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
-  db.prepare(
-    `UPDATE sections
-     SET slug=?, title=?, title_id=?, subtitle=?, subtitle_id=?, content=?, content_id=?,
-         image_url=?, sort_order=?, is_active=?, updated_at=CURRENT_TIMESTAMP
-     WHERE id=?`
-  ).run(
-    slug,
-    title || '',
-    title_id || title || '',
-    subtitle || '',
-    subtitle_id || subtitle || '',
-    content || '',
-    content_id || content || '',
-    image_url || '',
-    sort_order || 0,
-    is_active ?? 1,
-    id
-  );
-
-  return NextResponse.json({ success: true });
+  try {
+    db.prepare(
+      `UPDATE sections
+       SET slug=?, title=?, title_id=?, subtitle=?, subtitle_id=?, content=?, content_id=?,
+           image_url=?, sort_order=?, is_active=?, updated_at=CURRENT_TIMESTAMP
+       WHERE id=?`
+    ).run(
+      slug,
+      title,
+      titleId,
+      subtitle,
+      subtitleId,
+      content,
+      contentId,
+      imageUrl,
+      sortOrder,
+      isActive,
+      id
+    );
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return NextResponse.json({ error: 'Section slug already exists' }, { status: 409 });
+    }
+    throw err;
+  }
 }
 
 export async function DELETE(

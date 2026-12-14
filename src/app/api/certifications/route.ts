@@ -1,19 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate } from '@/lib/translate';
+
+function publicCacheHeaders(request: NextRequest) {
+  return {
+    'Cache-Control':
+      request.cookies.has('admin_token') || request.headers.has('authorization')
+        ? 'private, no-store'
+        : 'public, s-maxage=300, stale-while-revalidate=600',
+    Vary: 'Cookie, Authorization',
+  };
+}
 
 export async function GET(request: NextRequest) {
   const db = getDb();
-  const certs = db.prepare('SELECT * FROM certifications WHERE is_active = 1 ORDER BY sort_order').all();
-  return NextResponse.json(certs, {
-    headers: {
-      'Cache-Control': request.cookies.has('admin_token') || request.headers.has('authorization')
-        ? 'private, no-store'
-        : 'public, s-maxage=300, stale-while-revalidate=600',
-      Vary: 'Cookie, Authorization',
-    },
-  });
+  const includeInactive =
+    request.nextUrl.searchParams.get('all') === '1' && Boolean(requireAuth(request));
+  const certs = db
+    .prepare(
+      includeInactive
+        ? 'SELECT * FROM certifications ORDER BY sort_order, id'
+        : 'SELECT * FROM certifications WHERE is_active = 1 ORDER BY sort_order, id'
+    )
+    .all();
+
+  return NextResponse.json(certs, { headers: publicCacheHeaders(request) });
 }
 
 export async function POST(request: NextRequest) {
@@ -22,28 +33,41 @@ export async function POST(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const { issuer, location, issue_date, sort_order } = body;
-  let { title, title_id, credential_info, credential_info_id } = body;
 
-  if (title && !title_id) title_id = await autoTranslate(title, 'en', 'id');
-  if (title_id && !title) title = await autoTranslate(title_id, 'id', 'en');
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const issuer = typeof body.issuer === 'string' ? body.issuer.trim() : '';
+  if (!title || !issuer) {
+    return NextResponse.json({ error: 'Title and issuer are required' }, { status: 400 });
+  }
 
-  if (credential_info && !credential_info_id) credential_info_id = await autoTranslate(credential_info, 'en', 'id');
-  if (credential_info_id && !credential_info) credential_info = await autoTranslate(credential_info_id, 'id', 'en');
+  const titleId =
+    typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
+  const location = typeof body.location === 'string' ? body.location : '';
+  const issueDate = typeof body.issue_date === 'string' ? body.issue_date : '';
+  const credentialInfo = typeof body.credential_info === 'string' ? body.credential_info : '';
+  const credentialInfoId =
+    typeof body.credential_info_id === 'string' && body.credential_info_id
+      ? body.credential_info_id
+      : credentialInfo;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
-  const result = db.prepare(
-    `INSERT INTO certifications (title, title_id, issuer, location, issue_date, credential_info, credential_info_id, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    title || '',
-    title_id || title || '',
-    issuer || '',
-    location || '',
-    issue_date || '',
-    credential_info || '',
-    credential_info_id || credential_info || '',
-    sort_order || 0
-  );
+  const result = db
+    .prepare(
+      `INSERT INTO certifications (title, title_id, issuer, location, issue_date, credential_info, credential_info_id, sort_order, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      title,
+      titleId,
+      issuer,
+      location,
+      issueDate,
+      credentialInfo,
+      credentialInfoId,
+      sortOrder,
+      isActive
+    );
 
   return NextResponse.json({ id: result.lastInsertRowid });
 }
@@ -54,29 +78,41 @@ export async function PUT(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const { id, issuer, location, issue_date, sort_order, is_active } = body;
-  let { title, title_id, credential_info, credential_info_id } = body;
+  const { id } = body;
+  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
-  if (title && !title_id) title_id = await autoTranslate(title, 'en', 'id');
-  if (title_id && !title) title = await autoTranslate(title_id, 'id', 'en');
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const issuer = typeof body.issuer === 'string' ? body.issuer.trim() : '';
+  if (!title || !issuer) {
+    return NextResponse.json({ error: 'Title and issuer are required' }, { status: 400 });
+  }
 
-  if (credential_info && !credential_info_id) credential_info_id = await autoTranslate(credential_info, 'en', 'id');
-  if (credential_info_id && !credential_info) credential_info = await autoTranslate(credential_info_id, 'id', 'en');
+  const titleId =
+    typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
+  const location = typeof body.location === 'string' ? body.location : '';
+  const issueDate = typeof body.issue_date === 'string' ? body.issue_date : '';
+  const credentialInfo = typeof body.credential_info === 'string' ? body.credential_info : '';
+  const credentialInfoId =
+    typeof body.credential_info_id === 'string' && body.credential_info_id
+      ? body.credential_info_id
+      : credentialInfo;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
   db.prepare(
     `UPDATE certifications
      SET title=?, title_id=?, issuer=?, location=?, issue_date=?, credential_info=?, credential_info_id=?, sort_order=?, is_active=?
      WHERE id=?`
   ).run(
-    title || '',
-    title_id || title || '',
-    issuer || '',
-    location || '',
-    issue_date || '',
-    credential_info || '',
-    credential_info_id || credential_info || '',
-    sort_order || 0,
-    is_active ?? 1,
+    title,
+    titleId,
+    issuer,
+    location,
+    issueDate,
+    credentialInfo,
+    credentialInfoId,
+    sortOrder,
+    isActive,
     id
   );
 

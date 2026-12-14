@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate } from '@/lib/translate';
 
 export async function PUT(
   request: NextRequest,
@@ -13,35 +12,39 @@ export async function PUT(
   const db = getDb();
   const { id } = await params;
   const body = await request.json();
-  const {
-    issuer,
-    location,
-    issue_date,
-    sort_order,
-    is_active,
-  } = body;
-  let { title, title_id, credential_info, credential_info_id } = body;
 
-  if (title && !title_id) title_id = await autoTranslate(title, 'en', 'id');
-  if (title_id && !title) title = await autoTranslate(title_id, 'id', 'en');
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const issuer = typeof body.issuer === 'string' ? body.issuer.trim() : '';
+  if (!title || !issuer) {
+    return NextResponse.json({ error: 'Title and issuer are required' }, { status: 400 });
+  }
 
-  if (credential_info && !credential_info_id) credential_info_id = await autoTranslate(credential_info, 'en', 'id');
-  if (credential_info_id && !credential_info) credential_info = await autoTranslate(credential_info_id, 'id', 'en');
+  const titleId =
+    typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
+  const location = typeof body.location === 'string' ? body.location : '';
+  const issueDate = typeof body.issue_date === 'string' ? body.issue_date : '';
+  const credentialInfo = typeof body.credential_info === 'string' ? body.credential_info : '';
+  const credentialInfoId =
+    typeof body.credential_info_id === 'string' && body.credential_info_id
+      ? body.credential_info_id
+      : credentialInfo;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
   db.prepare(
     `UPDATE certifications
      SET title=?, title_id=?, issuer=?, location=?, issue_date=?, credential_info=?, credential_info_id=?, sort_order=?, is_active=?
      WHERE id=?`
   ).run(
-    title || '',
-    title_id || title || '',
-    issuer || '',
-    location ?? '',
-    issue_date ?? '',
-    credential_info ?? '',
-    credential_info_id ?? credential_info ?? '',
-    sort_order ?? 0,
-    is_active ?? 1,
+    title,
+    titleId,
+    issuer,
+    location,
+    issueDate,
+    credentialInfo,
+    credentialInfoId,
+    sortOrder,
+    isActive,
     id
   );
 

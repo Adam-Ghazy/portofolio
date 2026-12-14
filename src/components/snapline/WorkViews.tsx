@@ -1,12 +1,30 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import type { ProjectItem, SnaplinePage } from "./data";
+import { ExternalLink } from "lucide-react";
+import type { ProjectItem, ProjectMediaItem, SnaplinePage } from "./data";
+import type { SectionCopy } from "./usePortfolioData";
 import { RadialButton, Reveal, SmartGuides } from "./Primitives";
 import { ProjectVisual } from "./Visuals";
 
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
+}
+
 function ProjectMedia({ project }: { project: ProjectItem }) {
   if (project.imageUrl) {
+    if (isVideoUrl(project.imageUrl)) {
+      return (
+        <video
+          src={project.imageUrl}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="h-full w-full object-cover"
+        />
+      );
+    }
     return (
       <img
         src={project.imageUrl}
@@ -18,14 +36,37 @@ function ProjectMedia({ project }: { project: ProjectItem }) {
   return <ProjectVisual type={project.visualType} />;
 }
 
+function GalleryAsset({ item, fallbackAlt }: { item: ProjectMediaItem; fallbackAlt: string }) {
+  const isVideo = item.media_type === "video" || isVideoUrl(item.url);
+  if (isVideo) {
+    return (
+      <video
+        src={item.url}
+        controls
+        playsInline
+        className="h-full w-full object-cover"
+      />
+    );
+  }
+  return (
+    <img
+      src={item.url}
+      alt={item.caption || fallbackAlt}
+      className="h-full w-full object-cover"
+    />
+  );
+}
+
 /* ==========================================================================
    Projects Page (/work) - Dev Category Filters + Grid/List Toggle + Preview
    ========================================================================== */
 export function WorkView({
   projects,
+  sectionCopy,
   onOpenProject,
 }: {
   projects: ProjectItem[];
+  sectionCopy: SectionCopy;
   onOpenProject: (p: ProjectItem) => void;
 }) {
   const [category, setCategory] = useState<string>("All");
@@ -35,9 +76,13 @@ export function WorkView({
   const categories = useMemo(() => {
     const counts: Record<string, number> = { All: projects.length };
     for (const p of projects) {
-      counts[p.category] = (counts[p.category] || 0) + 1;
+      if (p.category) {
+        counts[p.category] = (counts[p.category] || 0) + 1;
+      }
     }
-    return ["All", "Mobile", "Full-Stack", "Frontend", "Backend / API"]
+    const preferred = ["All", "Mobile", "Full-Stack", "Frontend", "Backend / API"];
+    const extras = Object.keys(counts).filter((name) => !preferred.includes(name));
+    return [...preferred, ...extras]
       .map((name) => ({
         name,
         count: counts[name] || 0,
@@ -45,10 +90,12 @@ export function WorkView({
       .filter((c) => c.name === "All" || c.count > 0);
   }, [projects]);
 
+  const activeCategory = categories.some((c) => c.name === category) ? category : "All";
+
   const filtered = useMemo(() => {
-    if (category === "All") return projects;
-    return projects.filter((p) => p.category === category);
-  }, [category, projects]);
+    if (activeCategory === "All") return projects;
+    return projects.filter((p) => p.category === activeCategory);
+  }, [activeCategory, projects]);
 
   return (
     <section className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
@@ -56,15 +103,14 @@ export function WorkView({
         <div className="max-w-[820px]">
           <h1 className="text-[52px] sm:text-[84px] xl:text-[112px] font-semibold leading-[0.98] tracking-[-0.06em] text-[#0a0a0a]">
             <SmartGuides>
-              All projects
+              {sectionCopy.projectsTitle}
               <sup className="ml-2 align-top text-[22px] sm:text-[30px] font-medium tracking-normal text-[#8a8a8a] snp-tabular">
                 {String(projects.length).padStart(2, "0")}
               </sup>
             </SmartGuides>
           </h1>
           <p className="mt-7 max-w-[540px] text-[16px] leading-[1.58] text-[#605f5f]">
-            Production mobile apps, full-stack web dashboards, UI libraries, and hardened REST APIs
-            built with clean architecture and measurable latency budgets.
+            {sectionCopy.projectsSubtitle}
           </p>
         </div>
       </Reveal>
@@ -73,7 +119,7 @@ export function WorkView({
       <div className="mt-12 flex flex-wrap items-center justify-between gap-4 pb-8 border-b border-[#0a0a0a]/10">
         <div className="flex flex-wrap items-center gap-2">
           {categories.map((cat) => {
-            const active = category === cat.name;
+            const active = activeCategory === cat.name;
             return (
               <button
                 key={cat.name}
@@ -132,7 +178,7 @@ export function WorkView({
               <article onClick={() => onOpenProject(project)} className="group cursor-pointer">
                 <div
                   data-snp-select={`# Project / ${project.title}`}
-                  className="aspect-[4/3] w-full overflow-hidden rounded-[16px]"
+                  className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
                 >
                   <div
                     className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
@@ -146,19 +192,23 @@ export function WorkView({
                     {project.title}
                   </h2>
                   <span className="text-[13px] text-[#8a8a8a] snp-tabular">
-                    {project.category}, {project.year}
+                    {[project.category, project.year].filter(Boolean).join(", ")}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[14px] text-[#605f5f]">{project.summary}</p>
-                <p className="mt-2 text-[12px] text-[#8a8a8a]">
-                  {project.stack.join(", ")}
-                </p>
+                {project.summary && (
+                  <p className="mt-1.5 text-[14px] text-[#605f5f]">{project.summary}</p>
+                )}
+                {project.stack.length > 0 && (
+                  <p className="mt-2 text-[12px] text-[#8a8a8a]">
+                    {project.stack.join(", ")}
+                  </p>
+                )}
               </article>
             </Reveal>
           ))}
         </div>
       ) : (
-        /* LIST VIEW — Hover pops centered floating thumbnail + nudges title + dims siblings */
+        /* LIST VIEW - Hover pops centered floating thumbnail + nudges title + dims siblings */
         <div
           className="mt-4 divide-y divide-[#0a0a0a]/10 border-b border-[#0a0a0a]/10"
           onMouseLeave={() => setHoveredRowId(null)}
@@ -189,9 +239,11 @@ export function WorkView({
                     >
                       {project.title}
                     </h2>
-                    <p className="mt-2 text-[12px] text-[#8a8a8a]">
-                      {project.stack.join(", ")}
-                    </p>
+                    {project.stack.length > 0 && (
+                      <p className="mt-2 text-[12px] text-[#8a8a8a]">
+                        {project.stack.join(", ")}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -211,12 +263,16 @@ export function WorkView({
                 </div>
 
                 <div className="flex items-center gap-6 sm:gap-10">
-                  <span className="hidden lg:inline font-mono text-[12px] text-[#605f5f]">
-                    {project.impact}
-                  </span>
-                  <span className="snp-tabular font-mono text-[13px] text-[#8a8a8a]">
-                    {project.year}
-                  </span>
+                  {project.impact && (
+                    <span className="hidden lg:inline font-mono text-[12px] text-[#605f5f]">
+                      {project.impact}
+                    </span>
+                  )}
+                  {project.year && (
+                    <span className="snp-tabular font-mono text-[13px] text-[#8a8a8a]">
+                      {project.year}
+                    </span>
+                  )}
                   <span
                     className="text-[20px] text-[#0a0a0a] transition-all duration-400"
                     style={{
@@ -261,6 +317,37 @@ export function CaseStudyView({
     window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const updateLinkOrigin = (e: React.PointerEvent<HTMLAnchorElement>) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const d = Math.hypot(rect.width, rect.height) * 2.15;
+    el.style.setProperty("--fx", `${x}px`);
+    el.style.setProperty("--fy", `${y}px`);
+    el.style.setProperty("--fd", `${Math.ceil(d)}px`);
+  };
+
+  const specItems = [
+    { label: "ROLE", val: project.role },
+    { label: "STACK", val: project.stack.slice(0, 3).join(", ") },
+    { label: "ARCHITECTURE", val: project.architecture },
+    { label: "YEAR", val: project.year },
+    { label: "IMPACT", val: project.impact },
+  ].filter((m) => Boolean(m.val));
+
+  const hasResultSection = Boolean(
+    project.result || project.metrics.length > 0 || (project.quote && project.quote.text)
+  );
+  const hasApproachSection = Boolean(project.approach || project.codeSnippet);
+
+  const galleryMedia = useMemo(() => {
+    const all = project.media || [];
+    if (all.length <= 1) return [];
+    const filtered = all.filter((m, i) => !(i === 0 && m.url === project.imageUrl));
+    return filtered.length > 0 ? filtered : all;
+  }, [project.media, project.imageUrl]);
+
   return (
     <article className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       <button
@@ -278,35 +365,50 @@ export function CaseStudyView({
           <h1 className="text-[50px] sm:text-[84px] xl:text-[112px] font-semibold leading-[0.98] tracking-[-0.06em] text-[#0a0a0a]">
             <SmartGuides wideHorizontal>{project.title}</SmartGuides>
           </h1>
-          <p className="mt-7 max-w-[680px] text-[18px] sm:text-[21px] leading-[1.45] tracking-[-0.02em] text-[#605f5f]">
-            {project.tagline}
-          </p>
+          {project.tagline && (
+            <p className="mt-7 max-w-[680px] text-[18px] sm:text-[21px] leading-[1.45] tracking-[-0.02em] text-[#605f5f]">
+              {project.tagline}
+            </p>
+          )}
+          {project.link && (
+            <div className="mt-7">
+              <a
+                href={project.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                onPointerEnter={updateLinkOrigin}
+                onPointerMove={updateLinkOrigin}
+                className="snp-btn snp-btn-solid"
+              >
+                <span>Live Project / Repository</span>
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
+          )}
         </div>
       </Reveal>
 
-      {/* 5-Column Engineering Spec Strip */}
-      <div className="mt-12 grid grid-cols-2 sm:grid-cols-5 gap-6 border-t border-[#0a0a0a]/10 pt-6">
-        {[
-          { label: "ROLE", val: project.role },
-          { label: "STACK", val: project.stack.slice(0, 3).join(", ") },
-          { label: "ARCHITECTURE", val: project.architecture },
-          { label: "YEAR", val: project.year },
-          { label: "IMPACT", val: project.impact },
-        ].map((meta) => (
-          <div key={meta.label}>
-            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
-              {meta.label}
-            </p>
-            <p className="mt-1.5 text-[14px] font-medium text-[#0a0a0a]">{meta.val}</p>
-          </div>
-        ))}
-      </div>
+      {/* Engineering Spec Strip */}
+      {specItems.length > 0 && (
+        <div
+          className="mt-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 border-t border-[#0a0a0a]/10 pt-6"
+        >
+          {specItems.map((meta) => (
+            <div key={meta.label}>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
+                {meta.label}
+              </p>
+              <p className="mt-1.5 text-[14px] font-medium text-[#0a0a0a]">{meta.val}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Hero Visual */}
       <Reveal>
         <div
           data-snp-select={`# Case Study / ${project.title}`}
-          className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px]"
+          className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#ececec]"
         >
           <ProjectMedia project={project} />
         </div>
@@ -314,141 +416,196 @@ export function CaseStudyView({
 
       {/* Two-Column Engineering Breakdown */}
       <div className="mt-20 space-y-16">
-        <Reveal>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
-            <div className="lg:col-span-4">
-              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
-                Overview
-              </p>
-            </div>
-            <div className="lg:col-span-8">
-              <p className="text-[24px] sm:text-[32px] font-medium leading-[1.24] tracking-[-0.03em] text-[#0a0a0a]">
-                {project.overview}
-              </p>
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
-            <div className="lg:col-span-4">
-              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
-                The Challenge
-              </p>
-            </div>
-            <div className="lg:col-span-8 max-w-[680px]">
-              <p className="text-[16px] leading-[1.65] text-[#605f5f]">{project.challenge}</p>
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
-            <div className="lg:col-span-4">
-              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
-                The Approach
-              </p>
-            </div>
-            <div className="lg:col-span-8">
-              <p className="max-w-[680px] text-[16px] leading-[1.65] text-[#605f5f]">
-                {project.approach}
-              </p>
-
-              {/* Dark Code Implementation Block (when provided) */}
-              {project.codeSnippet && (
-                <div
-                  data-snp-select={`# Code / ${project.codeSnippet.filename}`}
-                  className="mt-8 overflow-hidden rounded-[16px] bg-[#0a0a0a] text-[#f4f4f4] border border-white/10"
-                >
-                  <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-                    <span className="font-mono text-[12px] text-[#9a9a9a]">
-                      {project.codeSnippet.filename}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={copyCode}
-                      className="cursor-pointer rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-[#d6ff3f] hover:bg-white/20 transition-colors"
-                    >
-                      {copied ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                  <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-[1.65] text-[#e6e6e6]">
-                    <code>{project.codeSnippet.code}</code>
-                  </pre>
-                </div>
-              )}
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
-            <div className="lg:col-span-4">
-              <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
-                The Result
-              </p>
-            </div>
-            <div className="lg:col-span-8">
-              <p className="max-w-[680px] text-[16px] leading-[1.65] text-[#605f5f]">
-                {project.result}
-              </p>
-
-              <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-5">
-                {project.metrics.map((m) => (
-                  <div
-                    key={m.label}
-                    className="rounded-[16px] bg-white p-6 border border-[#0a0a0a]/8"
-                  >
-                    <p className="snp-tabular text-[38px] font-semibold tracking-[-0.04em] text-[#0a0a0a]">
-                      {m.value}
-                    </p>
-                    <p className="mt-1.5 text-[13px] text-[#605f5f]">{m.label}</p>
-                  </div>
-                ))}
+        {project.overview && (
+          <Reveal>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
+              <div className="lg:col-span-4">
+                <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
+                  Overview
+                </p>
               </div>
-
-              {project.quote && (
-                <blockquote className="mt-10 rounded-[18px] bg-[#ececec] p-7">
-                  <p className="text-[20px] font-medium leading-[1.4] tracking-[-0.02em] text-[#0a0a0a]">
-                    “{project.quote.text}”
-                  </p>
-                  <footer className="mt-4 text-[13px] text-[#605f5f]">
-                    <strong className="font-semibold text-[#0a0a0a]">{project.quote.author}</strong>,{" "}
-                    {project.quote.role}
-                  </footer>
-                </blockquote>
-              )}
+              <div className="lg:col-span-8">
+                <p className="text-[24px] sm:text-[32px] font-medium leading-[1.24] tracking-[-0.03em] text-[#0a0a0a]">
+                  {project.overview}
+                </p>
+              </div>
             </div>
-          </div>
-        </Reveal>
+          </Reveal>
+        )}
+
+        {project.challenge && (
+          <Reveal>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
+              <div className="lg:col-span-4">
+                <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
+                  The Challenge
+                </p>
+              </div>
+              <div className="lg:col-span-8 max-w-[680px]">
+                <p className="text-[16px] leading-[1.65] text-[#605f5f]">{project.challenge}</p>
+              </div>
+            </div>
+          </Reveal>
+        )}
+
+        {hasApproachSection && (
+          <Reveal>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
+              <div className="lg:col-span-4">
+                <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
+                  The Approach
+                </p>
+              </div>
+              <div className="lg:col-span-8">
+                {project.approach && (
+                  <p className="max-w-[680px] text-[16px] leading-[1.65] text-[#605f5f]">
+                    {project.approach}
+                  </p>
+                )}
+
+                {/* Dark Code Implementation Block (when provided) */}
+                {project.codeSnippet && (
+                  <div
+                    data-snp-select={`# Code / ${project.codeSnippet.filename}`}
+                    className={`${project.approach ? "mt-8" : ""} overflow-hidden rounded-[16px] bg-[#0a0a0a] text-[#f4f4f4] border border-white/10`}
+                  >
+                    <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
+                      <span className="font-mono text-[12px] text-[#9a9a9a]">
+                        {project.codeSnippet.filename}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={copyCode}
+                        className="cursor-pointer rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-[#d6ff3f] hover:bg-white/20 transition-colors"
+                      >
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-[1.65] text-[#e6e6e6]">
+                      <code>{project.codeSnippet.code}</code>
+                    </pre>
+                  </div>
+                )}
+              </div>
+            </div>
+          </Reveal>
+        )}
+
+        {hasResultSection && (
+          <Reveal>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 border-t border-[#0a0a0a]/10 pt-10">
+              <div className="lg:col-span-4">
+                <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a]">
+                  The Result
+                </p>
+              </div>
+              <div className="lg:col-span-8">
+                {project.result && (
+                  <p className="max-w-[680px] text-[16px] leading-[1.65] text-[#605f5f]">
+                    {project.result}
+                  </p>
+                )}
+
+                {project.metrics.length > 0 && (
+                  <div
+                    className={`${project.result ? "mt-10" : ""} grid grid-cols-1 sm:grid-cols-3 gap-5`}
+                  >
+                    {project.metrics.map((m, idx) => (
+                      <div
+                        key={`${m.label}-${idx}`}
+                        className="rounded-[16px] bg-white p-6 border border-[#0a0a0a]/8"
+                      >
+                        <p className="snp-tabular text-[38px] font-semibold tracking-[-0.04em] text-[#0a0a0a]">
+                          {m.value}
+                        </p>
+                        <p className="mt-1.5 text-[13px] text-[#605f5f]">{m.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {project.quote && project.quote.text && (
+                  <blockquote
+                    className={`${project.result || project.metrics.length > 0 ? "mt-10" : ""} rounded-[18px] bg-[#ececec] p-7`}
+                  >
+                    <p className="text-[20px] font-medium leading-[1.4] tracking-[-0.02em] text-[#0a0a0a]">
+                      “{project.quote.text}”
+                    </p>
+                    {(project.quote.author || project.quote.role) && (
+                      <footer className="mt-4 text-[13px] text-[#605f5f]">
+                        {project.quote.author && (
+                          <strong className="font-semibold text-[#0a0a0a]">
+                            {project.quote.author}
+                          </strong>
+                        )}
+                        {project.quote.author && project.quote.role ? ", " : ""}
+                        {project.quote.role}
+                      </footer>
+                    )}
+                  </blockquote>
+                )}
+              </div>
+            </div>
+          </Reveal>
+        )}
       </div>
 
-      {/* Dark Next Repository Banner */}
-      <Reveal>
-        <div
-          onClick={() => {
-            onOpenProject(nextProject);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          className="snp-next-card mt-24 flex cursor-pointer flex-col sm:flex-row items-start sm:items-center justify-between gap-8 overflow-hidden rounded-[24px] bg-[#0a0a0a] p-8 sm:p-12"
-        >
-          <div>
-            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#d6ff3f]">
-              Next Project
-            </span>
-            <h2 className="snp-next-title mt-3 text-[44px] sm:text-[68px] font-semibold leading-none tracking-[-0.055em]">
-              {nextProject.title}
-            </h2>
-            <p className="mt-4 text-[14px] text-[#9a9a9a]">
-              {nextProject.stack.join(", ")}, {nextProject.year}
+      {/* Project Media Gallery (when more than 1 media asset exists) */}
+      {galleryMedia.length > 0 && (
+        <Reveal>
+          <section className="mt-20 border-t border-[#0a0a0a]/10 pt-10">
+            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#8a8a8a] mb-8">
+              Project Gallery
             </p>
-          </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+              {galleryMedia.map((item, idx) => (
+                <figure key={item.id ?? `${item.url}-${idx}`}>
+                  <div
+                    data-snp-select={`# Media / ${String(idx + 1).padStart(2, "0")}`}
+                    className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
+                  >
+                    <GalleryAsset item={item} fallbackAlt={`${project.title} preview ${idx + 1}`} />
+                  </div>
+                  {item.caption && (
+                    <figcaption className="mt-3 text-[13px] text-[#605f5f]">
+                      {item.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              ))}
+            </div>
+          </section>
+        </Reveal>
+      )}
 
-          <div className="snp-next-thumb h-[150px] w-full sm:w-[230px] shrink-0 overflow-hidden rounded-[16px] rotate-3 border border-white/15">
-            <ProjectMedia project={nextProject} />
+      {/* Dark Next Repository Banner */}
+      {projects.length > 1 && (
+        <Reveal>
+          <div
+            onClick={() => {
+              onOpenProject(nextProject);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="snp-next-card mt-24 flex cursor-pointer flex-col sm:flex-row items-start sm:items-center justify-between gap-8 overflow-hidden rounded-[24px] bg-[#0a0a0a] p-8 sm:p-12"
+          >
+            <div>
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#d6ff3f]">
+                Next Project
+              </span>
+              <h2 className="snp-next-title mt-3 text-[44px] sm:text-[68px] font-semibold leading-none tracking-[-0.055em]">
+                {nextProject.title}
+              </h2>
+              <p className="mt-4 text-[14px] text-[#9a9a9a]">
+                {[nextProject.stack.join(", "), nextProject.year].filter(Boolean).join(", ")}
+              </p>
+            </div>
+
+            <div className="snp-next-thumb h-[150px] w-full sm:w-[230px] shrink-0 overflow-hidden rounded-[16px] rotate-3 border border-white/15">
+              <ProjectMedia project={nextProject} />
+            </div>
           </div>
-        </div>
-      </Reveal>
+        </Reveal>
+      )}
 
       <div className="mt-10 flex justify-center">
         <RadialButton variant="outline" onClick={() => onNavigate("contact")}>

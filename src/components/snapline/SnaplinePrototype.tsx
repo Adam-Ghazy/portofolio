@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from "react";
 import "./snapline.css";
-import type { ProjectItem, SnaplinePage } from "./data";
+import type { JournalArticle, ProjectItem, SnaplinePage } from "./data";
 import {
   FigmaSelectionOverlay,
   FloatingTopHeader,
@@ -15,20 +15,37 @@ import {
   AboutView,
   ContactView,
   JournalView,
+  NoteDetailView,
   NotFound404View,
   useWibTime,
 } from "./SecondaryViews";
 import { usePortfolioData } from "./usePortfolioData";
 
 export function SnaplinePrototype() {
-  const { profile, sectionCopy, projects, experiences, stats, coreStack, toolkit } =
-    usePortfolioData();
+  const {
+    profile,
+    sectionCopy,
+    projects,
+    services,
+    processSteps,
+    notes,
+    faqs,
+    experiences,
+    stats,
+    coreStack,
+    toolkit,
+  } = usePortfolioData();
+
   const [page, setPage] = useState<SnaplinePage>("home");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedNoteSlug, setSelectedNoteSlug] = useState<string | null>(null);
   const wibTime = useWibTime();
 
   const activeProject =
     projects.find((p) => p.id === selectedProjectId) || projects[0];
+  const activeNote =
+    notes.find((n) => n.slug === selectedNoteSlug || n.id === selectedNoteSlug) ||
+    notes[0];
 
   const navigate = useCallback((next: SnaplinePage) => {
     setPage(next);
@@ -41,13 +58,23 @@ export function SnaplinePrototype() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
+  const openNote = useCallback((note: JournalArticle) => {
+    setSelectedNoteSlug(note.slug || note.id);
+    setPage("note");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
   return (
     <div className="snapline-root">
       {/* Global Live Selection Box */}
       <FigmaSelectionOverlay />
 
       {/* Top Floating Pill Header */}
-      <FloatingTopHeader activePage={page} onNavigate={navigate} />
+      <FloatingTopHeader
+        activePage={page}
+        onNavigate={navigate}
+        brandName={profile.brandName}
+      />
 
       {/* Main Dynamic View */}
       <main>
@@ -56,13 +83,21 @@ export function SnaplinePrototype() {
             profile={profile}
             sectionCopy={sectionCopy}
             projects={projects}
+            services={services}
+            processSteps={processSteps}
+            notes={notes}
             coreStack={coreStack}
             onNavigate={navigate}
             onOpenProject={openProject}
+            onOpenNote={openNote}
           />
         )}
         {page === "work" && (
-          <WorkView projects={projects} onOpenProject={openProject} />
+          <WorkView
+            projects={projects}
+            sectionCopy={sectionCopy}
+            onOpenProject={openProject}
+          />
         )}
         {page === "case-study" && activeProject && (
           <CaseStudyView
@@ -79,14 +114,36 @@ export function SnaplinePrototype() {
             experiences={experiences}
             stats={stats}
             toolkit={toolkit}
+            coreStack={coreStack}
+            faqs={faqs}
             onNavigate={navigate}
           />
         )}
-        {page === "journal" && <JournalView />}
-        {page === "contact" && (
-          <ContactView profile={profile} sectionCopy={sectionCopy} />
+        {page === "journal" && (
+          <JournalView
+            sectionCopy={sectionCopy}
+            notes={notes}
+            onOpenNote={openNote}
+          />
         )}
-        {page === "404" && <NotFound404View onNavigate={navigate} />}
+        {page === "note" && activeNote && (
+          <NoteDetailView
+            note={activeNote}
+            notes={notes}
+            onBack={() => navigate("journal")}
+            onOpenNote={openNote}
+          />
+        )}
+        {page === "contact" && (
+          <ContactView
+            profile={profile}
+            sectionCopy={sectionCopy}
+            faqs={faqs}
+          />
+        )}
+        {page === "404" && (
+          <NotFound404View projects={projects} onNavigate={navigate} />
+        )}
       </main>
 
       {/* Global Dark Rounded CTA + Footer Island */}
@@ -213,7 +270,9 @@ export function SnaplinePrototype() {
               {/* Utility Row */}
               <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[12px] text-[#8a8a8a]">
                 <span>© 2026 {profile.fullName}</span>
-                <span className="snp-tabular">{wibTime} in {profile.location.split(",")[0]}</span>
+                <span className="snp-tabular">
+                  {wibTime} in {profile.location.split(",")[0]}
+                </span>
                 <button
                   type="button"
                   onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}

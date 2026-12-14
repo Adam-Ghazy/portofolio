@@ -5,6 +5,10 @@ import { requireAuth } from '@/lib/auth';
 /** Tables whose display order the admin may rearrange via this endpoint. */
 const TABLES: Record<string, string> = {
   projects: 'projects',
+  services: 'services',
+  process_steps: 'process_steps',
+  notes: 'notes',
+  faqs: 'faqs',
   experiences: 'experiences',
   education: 'education',
   certifications: 'certifications',

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate } from '@/lib/translate';
 
 export async function PUT(
   request: NextRequest,
@@ -13,15 +12,20 @@ export async function PUT(
   const db = getDb();
   const { id } = await params;
   const body = await request.json();
-  const { value, sort_order, is_active } = body;
-  let { label, label_id } = body;
 
-  if (label && !label_id) label_id = await autoTranslate(label, 'en', 'id');
-  if (label_id && !label) label = await autoTranslate(label_id, 'id', 'en');
+  const value = typeof body.value === 'string' ? body.value.trim() : '';
+  const label = typeof body.label === 'string' ? body.label.trim() : '';
+  if (!value || !label) {
+    return NextResponse.json({ error: 'Value and label are required' }, { status: 400 });
+  }
+
+  const labelId = typeof body.label_id === 'string' && body.label_id.trim() ? body.label_id.trim() : label;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
   db.prepare(
     'UPDATE about_stats SET value=?, label=?, label_id=?, sort_order=?, is_active=? WHERE id=?'
-  ).run(value, label || '', label_id || label || '', sort_order ?? 0, is_active ?? 1, id);
+  ).run(value, label, labelId, sortOrder, isActive, id);
 
   return NextResponse.json({ success: true });
 }

@@ -336,6 +336,7 @@ export function ScrollWordReveal({ text }: { text: string }) {
 interface TopHeaderProps {
   activePage: SnaplinePage;
   onNavigate: (page: SnaplinePage) => void;
+  brandName?: string;
 }
 
 const NAV_ITEMS: { page: SnaplinePage; label: string }[] = [
@@ -349,7 +350,11 @@ const SCROLL_THRESHOLD = 180;
 const IDLE_DELAY_MS = 2500;
 const POINTER_REVEAL_ZONE_PX = 90;
 
-export function FloatingTopHeader({ activePage, onNavigate }: TopHeaderProps) {
+export function FloatingTopHeader({
+  activePage,
+  onNavigate,
+  brandName = "Adam.",
+}: TopHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [isIdle, setIsIdle] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -408,7 +413,12 @@ export function FloatingTopHeader({ activePage, onNavigate }: TopHeaderProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onNavigate]);
 
-  const effectiveActive = activePage === "case-study" ? "work" : activePage;
+  const effectiveActive =
+    activePage === "case-study"
+      ? "work"
+      : activePage === "note"
+        ? "journal"
+        : activePage;
   const idle = scrolled && isIdle && !menuOpen;
 
   const handleSelect = (page: SnaplinePage) => {
@@ -424,7 +434,7 @@ export function FloatingTopHeader({ activePage, onNavigate }: TopHeaderProps) {
           onClick={() => handleSelect("home")}
           className="cursor-pointer bg-transparent border-0 p-0 text-[20px] font-semibold tracking-[-0.04em] text-[#0a0a0a] whitespace-nowrap"
         >
-          Adam.
+          {brandName}
         </button>
 
         <nav className="snp-nav-links" aria-label="Main navigation">
@@ -503,7 +513,7 @@ export function FloatingTopHeader({ activePage, onNavigate }: TopHeaderProps) {
 /* ==========================================================================
    8. FAQ Accordion (Hover +10px indent, #d6ff3f rotating × circle)
    ========================================================================== */
-export function FaqAccordion({ items }: { items: { q: string; a: string }[] }) {
+export function FaqAccordion({ items }: { items: { id?: string; q: string; a: string }[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
@@ -511,7 +521,7 @@ export function FaqAccordion({ items }: { items: { q: string; a: string }[] }) {
       {items.map((item, idx) => {
         const isOpen = openIndex === idx;
         return (
-          <div key={item.q} className="group">
+          <div key={item.id || `${item.q}-${idx}`} className="group">
             <button
               type="button"
               onClick={() => setOpenIndex(isOpen ? null : idx)}

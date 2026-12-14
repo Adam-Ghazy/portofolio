@@ -3,11 +3,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   DEV_ROLES_CYCLE,
-  JOURNAL_ARTICLES,
-  PR_REVIEW_COMMENTS,
-  PROCESS_STEPS,
-  SERVICES,
+  type JournalArticle,
+  type ProcessStep,
   type ProjectItem,
+  type ServiceItem,
   type SnaplinePage,
 } from "./data";
 import type { PortfolioProfile, SectionCopy } from "./usePortfolioData";
@@ -23,56 +22,68 @@ interface HomeViewProps {
   profile: PortfolioProfile;
   sectionCopy: SectionCopy;
   projects: ProjectItem[];
+  services: ServiceItem[];
+  processSteps: ProcessStep[];
+  notes: JournalArticle[];
   coreStack: string[];
   onNavigate: (page: SnaplinePage) => void;
   onOpenProject: (project: ProjectItem) => void;
+  onOpenNote: (note: JournalArticle) => void;
 }
 
 function useTypewriter(words: string[]) {
+  const safeWords = words.length > 0 ? words : DEV_ROLES_CYCLE;
   const [wordIdx, setWordIdx] = useState(0);
-  const [charCount, setCharCount] = useState(words[0].length);
+  const [charCount, setCharCount] = useState(safeWords[0].length);
   const [deleting, setDeleting] = useState(false);
 
+  const safeIdx = wordIdx % safeWords.length;
+  const current = safeWords[safeIdx] || DEV_ROLES_CYCLE[0];
+  const clampedCount = Math.min(charCount, current.length);
+
   useEffect(() => {
-    const current = words[wordIdx];
     let delay = deleting ? 42 : 72;
 
-    if (!deleting && charCount === current.length) {
+    if (!deleting && clampedCount === current.length) {
       delay = 2200;
-    } else if (deleting && charCount === 0) {
+    } else if (deleting && clampedCount === 0) {
       delay = 340;
     }
 
     const timer = window.setTimeout(() => {
       if (!deleting) {
-        if (charCount < current.length) {
-          setCharCount((c) => c + 1);
+        if (clampedCount < current.length) {
+          setCharCount(clampedCount + 1);
         } else {
           setDeleting(true);
         }
       } else {
-        if (charCount > 0) {
-          setCharCount((c) => c - 1);
+        if (clampedCount > 0) {
+          setCharCount(clampedCount - 1);
         } else {
           setDeleting(false);
-          setWordIdx((i) => (i + 1) % words.length);
+          setWordIdx((i) => (i + 1) % safeWords.length);
         }
       }
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [words, wordIdx, charCount, deleting]);
+  }, [safeWords.length, current, clampedCount, deleting]);
 
-  return words[wordIdx].slice(0, charCount);
+  return current.slice(0, clampedCount);
+}
+
+function getFrameFilename(photoUrl: string): string {
+  const clean = photoUrl.split("?")[0].split("#")[0];
+  const segment = clean.split("/").filter(Boolean).pop();
+  return segment || "portrait.jpg";
 }
 
 /* ==========================================================================
    Interactive Resizable Developer Viewport Frame (<DeveloperFrame />)
-   Shows live responsive breakpoint tag + PR review comment + build pill
    ========================================================================== */
 function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName: string }) {
   const [size, setSize] = useState({ w: 430, h: 520 });
-  const [commentIdx, setCommentIdx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef<{
     startX: number;
@@ -83,12 +94,7 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
     dySign: number;
   } | null>(null);
 
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setCommentIdx((i) => (i + 1) % PR_REVIEW_COMMENTS.length);
-    }, 3400);
-    return () => window.clearInterval(interval);
-  }, []);
+  const frameFilename = getFrameFilename(photoUrl);
 
   const startResize = (dxSign: number, dySign: number) => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -145,7 +151,7 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
         {/* Top-left Frame label */}
         <div className="absolute -top-6 left-0 flex items-center gap-1.5 text-[11px] font-medium text-[#605f5f]">
           <span className="text-[#8a8a8a]">#</span>
-          <span>adam-portrait.webp</span>
+          <span>{frameFilename}</span>
         </div>
 
         {/* Bounding Box Frame */}
@@ -161,14 +167,6 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
             draggable={false}
             className="h-full w-full object-cover object-top"
           />
-
-          {/* Tech Lead PR Review Comment Bubble */}
-          <div className="pointer-events-none absolute bottom-4 right-4 z-10 max-w-[220px] rounded-[12px] bg-white px-3.5 py-2.5 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.32)] border border-[#0a0a0a]/8">
-            <p className="text-[10px] font-medium text-[#8a8a8a]">Budi, Tech Lead</p>
-            <p key={commentIdx} className="mt-0.5 text-[12px] font-medium text-[#0a0a0a]">
-              {PR_REVIEW_COMMENTS[commentIdx]}
-            </p>
-          </div>
         </div>
 
         {/* 8 Draggable Resize Handles */}
@@ -250,11 +248,15 @@ export function HomeView({
   profile,
   sectionCopy,
   projects,
+  services,
+  processSteps,
+  notes,
   coreStack,
   onNavigate,
   onOpenProject,
+  onOpenNote,
 }: HomeViewProps) {
-  const typedRole = useTypewriter(DEV_ROLES_CYCLE);
+  const typedRole = useTypewriter(profile.heroRoles);
   const displayName = profile.fullName.split(" ").slice(0, 2).join(" ");
 
   return (
@@ -355,15 +357,19 @@ export function HomeView({
                     {project.title}
                   </h3>
                   <span className="text-[13px] text-[#8a8a8a] snp-tabular">
-                    {project.category}, {project.year}
+                    {[project.category, project.year].filter(Boolean).join(", ")}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[14px] leading-[1.5] text-[#605f5f]">
-                  {project.summary}
-                </p>
-                <p className="mt-2 text-[12px] text-[#8a8a8a]">
-                  {project.stack.join(", ")}
-                </p>
+                {project.summary && (
+                  <p className="mt-1.5 text-[14px] leading-[1.5] text-[#605f5f]">
+                    {project.summary}
+                  </p>
+                )}
+                {project.stack.length > 0 && (
+                  <p className="mt-2 text-[12px] text-[#8a8a8a]">
+                    {project.stack.join(", ")}
+                  </p>
+                )}
               </article>
             </Reveal>
           ))}
@@ -378,7 +384,7 @@ export function HomeView({
               {/* Giant Tilted Acid-Lime Duotone Polaroid (matches Snapline scale) */}
               <div className="lg:col-span-5 flex justify-center">
                 <div
-                  data-snp-select="# Polaroid / Adam"
+                  data-snp-select={`# Polaroid / ${profile.firstName}`}
                   className="w-full max-w-[420px] xl:max-w-[470px] bg-white p-4 pb-6 sm:p-5 sm:pb-8 shadow-[0_36px_70px_-28px_rgba(0,0,0,0.42)] -rotate-[2.5deg] hover:rotate-0 transition-transform duration-700"
                   style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
                 >
@@ -440,7 +446,7 @@ export function HomeView({
         </Reveal>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-          {SERVICES.map((service, idx) => (
+          {services.map((service, idx) => (
             <Reveal key={service.id} delay={idx * 65}>
               <div
                 data-snp-select={service.layerName}
@@ -459,9 +465,11 @@ export function HomeView({
                   <p className="snp-service-desc mt-2.5 text-[13px] leading-[1.5]">
                     {service.description}
                   </p>
-                  <span className="snp-service-pill mt-5 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-medium">
-                    {service.timeline}
-                  </span>
+                  {service.timeline && (
+                    <span className="snp-service-pill mt-5 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-medium">
+                      {service.timeline}
+                    </span>
+                  )}
                 </div>
               </div>
             </Reveal>
@@ -483,8 +491,8 @@ export function HomeView({
         </Reveal>
 
         <div className="space-y-8 lg:space-y-0">
-          {PROCESS_STEPS.map((step, idx) => (
-            <React.Fragment key={step.num}>
+          {processSteps.map((step, idx) => (
+            <React.Fragment key={step.id || `${step.num}-${idx}`}>
               <Reveal delay={idx * 70}>
                 <div
                   className={`flex ${step.align === "right" ? "lg:justify-end" : "lg:justify-start"}`}
@@ -495,7 +503,7 @@ export function HomeView({
                   >
                     <div className="flex flex-col justify-between p-7 sm:p-8 min-h-[250px]">
                       <span className="text-[11px] font-medium tracking-[0.14em] text-[#8a8a8a]">
-                        {step.num} / {step.phase}
+                        {[step.num, step.phase].filter(Boolean).join(" / ")}
                       </span>
                       <div className="mt-8">
                         <h3 className="text-[22px] font-semibold leading-[1.2] tracking-[-0.03em] text-[#0a0a0a]">
@@ -511,7 +519,7 @@ export function HomeView({
                 </div>
               </Reveal>
 
-              {idx < PROCESS_STEPS.length - 1 && (
+              {idx < processSteps.length - 1 && (
                 <PipelineNoodle
                   direction={step.align === "left" ? "ltr" : "rtl"}
                   label={step.triggerLabel}
@@ -536,33 +544,43 @@ export function HomeView({
         </Reveal>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-          {JOURNAL_ARTICLES.slice(0, 3).map((article, idx) => (
+          {notes.slice(0, 3).map((article, idx) => (
             <Reveal key={article.id} delay={idx * 70}>
-              <article onClick={() => onNavigate("journal")} className="group cursor-pointer">
+              <article onClick={() => onOpenNote(article)} className="group cursor-pointer">
                 <div
                   data-snp-select={`# Note / ${article.category}`}
-                  className="aspect-[4/3] w-full overflow-hidden rounded-[14px]"
+                  className="aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-[#ececec]"
                 >
                   <div
                     className="h-full w-full transition-transform duration-700 group-hover:scale-[1.04]"
                     style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
                   >
-                    <JournalVisual theme={article.visualTheme} />
+                    {article.imageUrl ? (
+                      <img
+                        src={article.imageUrl}
+                        alt={article.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <JournalVisual theme={article.visualTheme} />
+                    )}
                   </div>
                 </div>
                 <div className="mt-4 flex items-center gap-2.5 text-[12px] text-[#8a8a8a]">
                   <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#0a0a0a] border border-[#0a0a0a]/10">
                     {article.category}
                   </span>
-                  <span>{article.date}</span>
-                  <span>{article.readTime}</span>
+                  {article.date && <span>{article.date}</span>}
+                  {article.readTime && <span>{article.readTime}</span>}
                 </div>
                 <h3 className="mt-3 text-[20px] font-semibold leading-[1.25] tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
                   {article.title}
                 </h3>
-                <p className="mt-2 line-clamp-2 text-[14px] leading-[1.55] text-[#605f5f]">
-                  {article.excerpt}
-                </p>
+                {article.excerpt && (
+                  <p className="mt-2 line-clamp-2 text-[14px] leading-[1.55] text-[#605f5f]">
+                    {article.excerpt}
+                  </p>
+                )}
               </article>
             </Reveal>
           ))}

@@ -1,19 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate } from '@/lib/translate';
+
+function publicCacheHeaders(request: NextRequest) {
+  return {
+    'Cache-Control':
+      request.cookies.has('admin_token') || request.headers.has('authorization')
+        ? 'private, no-store'
+        : 'public, s-maxage=300, stale-while-revalidate=600',
+    Vary: 'Cookie, Authorization',
+  };
+}
 
 export async function GET(request: NextRequest) {
   const db = getDb();
-  const items = db.prepare('SELECT * FROM about_stats WHERE is_active = 1 ORDER BY sort_order').all();
-  return NextResponse.json(items, {
-    headers: {
-      'Cache-Control': request.cookies.has('admin_token') || request.headers.has('authorization')
-        ? 'private, no-store'
-        : 'public, s-maxage=300, stale-while-revalidate=600',
-      Vary: 'Cookie, Authorization',
-    },
-  });
+  const includeInactive =
+    request.nextUrl.searchParams.get('all') === '1' && Boolean(requireAuth(request));
+  const items = db
+    .prepare(
+      includeInactive
+        ? 'SELECT * FROM about_stats ORDER BY sort_order, id'
+        : 'SELECT * FROM about_stats WHERE is_active = 1 ORDER BY sort_order, id'
+    )
+    .all();
+
+  return NextResponse.json(items, { headers: publicCacheHeaders(request) });
 }
 
 export async function POST(request: NextRequest) {
@@ -22,15 +33,20 @@ export async function POST(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const { value, sort_order } = body;
-  let { label, label_id } = body;
 
-  if (label && !label_id) label_id = await autoTranslate(label, 'en', 'id');
-  if (label_id && !label) label = await autoTranslate(label_id, 'id', 'en');
+  const value = typeof body.value === 'string' ? body.value.trim() : '';
+  const label = typeof body.label === 'string' ? body.label.trim() : '';
+  if (!value || !label) {
+    return NextResponse.json({ error: 'Value and label are required' }, { status: 400 });
+  }
 
-  const result = db.prepare(
-    'INSERT INTO about_stats (value, label, label_id, sort_order) VALUES (?, ?, ?, ?)'
-  ).run(value, label || '', label_id || label || '', sort_order || 0);
+  const labelId = typeof body.label_id === 'string' && body.label_id.trim() ? body.label_id.trim() : label;
+  const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : 0;
+  const isActive = body.is_active ?? 1;
+
+  const result = db
+    .prepare('INSERT INTO about_stats (value, label, label_id, sort_order, is_active) VALUES (?, ?, ?, ?, ?)')
+    .run(value, label, labelId, sortOrder, isActive);
 
   return NextResponse.json({ id: result.lastInsertRowid });
 }
@@ -41,15 +57,22 @@ export async function PUT(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const { id, value, sort_order, is_active } = body;
-  let { label, label_id } = body;
+  const { id } = body;
+  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
-  if (label && !label_id) label_id = await autoTranslate(label, 'en', 'id');
-  if (label_id && !label) label = await autoTranslate(label_id, 'id', 'en');
+  const value = typeof body.value === 'string' ? body.value.trim() : '';
+  const label = typeof body.label === 'string' ? body.label.trim() : '';
+  if (!value || !label) {
+    return NextResponse.json({ error: 'Value and label are required' }, { status: 400 });
+  }
+
+  const labelId = typeof body.label_id === 'string' && body.label_id.trim() ? body.label_id.trim() : label;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
   db.prepare(
     'UPDATE about_stats SET value=?, label=?, label_id=?, sort_order=?, is_active=? WHERE id=?'
-  ).run(value, label || '', label_id || label || '', sort_order, is_active, id);
+  ).run(value, label, labelId, sortOrder, isActive, id);
 
   return NextResponse.json({ success: true });
 }

@@ -3,22 +3,33 @@
 import { useEffect, useState } from "react";
 import {
   CORE_STACK,
+  DEV_ROLES_CYCLE,
   EXPERIENCE_ITEMS,
+  FAQ_ITEMS,
+  JOURNAL_ARTICLES,
+  PROCESS_STEPS,
   PROJECTS,
+  SERVICES,
   TOOLKIT_ITEMS,
+  type FaqItem,
+  type JournalArticle,
+  type ProcessStep,
   type ProjectItem,
+  type ProjectMediaItem,
+  type ServiceItem,
 } from "./data";
 
 export interface PortfolioProfile {
+  brandName: string;
   fullName: string;
   firstName: string;
   role: string;
+  heroRoles: string[];
   heroIntro: string;
   photoUrl: string;
   aboutHeading: string;
   aboutStatement: string;
-  aboutBioPrimary: string;
-  aboutBioSecondary: string;
+  aboutBioParagraphs: string[];
   email: string;
   phone: string;
   location: string;
@@ -66,6 +77,10 @@ export interface LivePortfolioData {
   profile: PortfolioProfile;
   sectionCopy: SectionCopy;
   projects: ProjectItem[];
+  services: ServiceItem[];
+  processSteps: ProcessStep[];
+  notes: JournalArticle[];
+  faqs: FaqItem[];
   experiences: PortfolioExperience[];
   stats: PortfolioStat[];
   coreStack: string[];
@@ -73,19 +88,21 @@ export interface LivePortfolioData {
 }
 
 const DEFAULT_PROFILE: PortfolioProfile = {
+  brandName: "Adam.",
   fullName: "Adam Ghazy Al Falah",
   firstName: "Adam",
   role: "Mobile, Frontend & Backend Developer",
+  heroRoles: DEV_ROLES_CYCLE,
   heroIntro:
     "I build resilient mobile apps, fast Next.js frontends, and clean Laravel REST APIs, turning messy business workflows into type-safe software that ships smoothly.",
   photoUrl: "/uploads/profile_hero.jpg",
   aboutHeading: "About me",
   aboutStatement:
     "From clean relational schemas to 60fps mobile interfaces, I engineer reliable software that feels fast, scales cleanly and solves real operational problems.",
-  aboutBioPrimary:
+  aboutBioParagraphs: [
     "I'm Adam Ghazy Al Falah, a Mobile, Frontend & Backend Developer based in East Java, Indonesia.",
-  aboutBioSecondary:
     "A PENS graduate focused on shipping practical production software with Flutter, Next.js, TypeScript, Laravel, and clean REST APIs.",
+  ],
   email: "adam@ghazy.dev",
   phone: "",
   location: "Madiun, Indonesia",
@@ -133,11 +150,52 @@ const VISUAL_TYPES: ProjectItem["visualType"][] = [
   "metricpulse",
 ];
 
-function sanitizePunctuation(text: string): string {
+const SERVICE_THEMES: ServiceItem["visualTheme"][] = [
+  "mobile",
+  "frontend",
+  "backend",
+  "performance",
+];
+
+const PROCESS_THEMES: ProcessStep["visualTheme"][] = [
+  "architecture",
+  "build",
+  "qa",
+  "deploy",
+];
+
+const NOTE_THEMES: JournalArticle["visualTheme"][] = [
+  "offline",
+  "lcp",
+  "laravel",
+  "motion",
+  "migrations",
+];
+
+export function sanitizePunctuation(text: string): string {
   return text.replace(/[·]/g, ",").replace(/[—–]/g, "-").replace(/;/g, ",");
 }
 
-function inferCategory(tags: string[], role: string): ProjectItem["category"] {
+function asTrimmedString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function tryParseJson<T>(value: unknown): T | null {
+  if (value == null) return null;
+  if (typeof value === "object") return value as T;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function inferCategory(tags: string[], role: string): string {
   const joined = `${tags.join(" ")} ${role}`.toLowerCase();
   if (
     joined.includes("flutter") ||
@@ -162,6 +220,256 @@ function inferCategory(tags: string[], role: string): ProjectItem["category"] {
     return "Frontend";
   }
   return "Full-Stack";
+}
+
+function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  const match = trimmed.match(/^[^.!?]+[.!?]?/);
+  const sentence = (match ? match[0] : trimmed).trim();
+  return sentence.length > 72 ? `${sentence.slice(0, 69).trimEnd()}...` : sentence;
+}
+
+function makeBadge(title: string): string {
+  const letters = title
+    .split(/[\s/&+-]+/)
+    .map((w) => w.replace(/[^a-zA-Z0-9]/g, "")[0] || "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  if (letters.length >= 2) return letters;
+  const compact = title.replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase();
+  return compact || "DV";
+}
+
+function mapDbProjects(rawProjects: Record<string, unknown>[]): ProjectItem[] {
+  if (rawProjects.length === 0) return PROJECTS;
+
+  return rawProjects.map((p, idx) => {
+    const title = sanitizePunctuation(asTrimmedString(p.title) || `Project ${idx + 1}`);
+    const tags = Array.isArray(p.tags)
+      ? (p.tags as unknown[])
+          .map((t) => sanitizePunctuation(asTrimmedString(t)))
+          .filter(Boolean)
+      : asTrimmedString(p.tags)
+          .split(",")
+          .map((s) => sanitizePunctuation(s.trim()))
+          .filter(Boolean);
+
+    const role = sanitizePunctuation(asTrimmedString(p.role) || "Software Developer");
+    const explicitCategory = sanitizePunctuation(asTrimmedString(p.category));
+    const category = explicitCategory || inferCategory(tags, role);
+    const year = sanitizePunctuation(asTrimmedString(p.year) || "");
+
+    const rawMedia = Array.isArray(p.media)
+      ? (p.media as Record<string, unknown>[])
+      : [];
+    const media: ProjectMediaItem[] = rawMedia
+      .map((m, mIdx) => ({
+        id: (m.id as number | string | undefined) ?? mIdx,
+        url: asTrimmedString(m.url),
+        media_type: asTrimmedString(m.media_type) || "image",
+        caption: sanitizePunctuation(asTrimmedString(m.caption)),
+        sort_order: typeof m.sort_order === "number" ? m.sort_order : mIdx,
+      }))
+      .filter((m) => Boolean(m.url))
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+
+    const explicitImage = asTrimmedString(p.image_url);
+    const imageUrl = explicitImage || media[0]?.url || undefined;
+
+    const rawMetrics = tryParseJson<{ value?: string; label?: string }[]>(p.metrics);
+    const metrics = Array.isArray(rawMetrics)
+      ? rawMetrics
+          .map((m) => ({
+            value: sanitizePunctuation(asTrimmedString(m?.value)),
+            label: sanitizePunctuation(asTrimmedString(m?.label)),
+          }))
+          .filter((m) => Boolean(m.value || m.label))
+      : [];
+
+    const desc = sanitizePunctuation(asTrimmedString(p.description));
+    const tagline = sanitizePunctuation(asTrimmedString(p.tagline)) || desc;
+    const overview = sanitizePunctuation(asTrimmedString(p.paragraph1)) || desc;
+    const challenge = sanitizePunctuation(asTrimmedString(p.problem));
+    const approach =
+      sanitizePunctuation(asTrimmedString(p.solution)) ||
+      sanitizePunctuation(asTrimmedString(p.paragraph2));
+    const result = sanitizePunctuation(asTrimmedString(p.impact));
+
+    const architecture =
+      sanitizePunctuation(asTrimmedString(p.architecture)) ||
+      tags.slice(0, 2).join(" + ") ||
+      "Modular Architecture";
+
+    const impactSummary = sanitizePunctuation(
+      metrics[0]
+        ? [metrics[0].value, metrics[0].label].filter(Boolean).join(" ")
+        : result
+          ? firstSentence(result)
+          : year
+    );
+
+    const parsedSnippet = tryParseJson<{
+      filename?: string;
+      language?: string;
+      code?: string;
+    }>(p.code_snippet);
+    const codeSnippet =
+      parsedSnippet && typeof parsedSnippet.code === "string" && parsedSnippet.code.trim()
+        ? {
+            filename: sanitizePunctuation(asTrimmedString(parsedSnippet.filename) || "snippet"),
+            language: sanitizePunctuation(asTrimmedString(parsedSnippet.language) || "text"),
+            code: parsedSnippet.code,
+          }
+        : undefined;
+
+    const parsedQuote = tryParseJson<{
+      text?: string;
+      author?: string;
+      role?: string;
+    }>(p.quote);
+    const quote =
+      parsedQuote && asTrimmedString(parsedQuote.text)
+        ? {
+            text: sanitizePunctuation(asTrimmedString(parsedQuote.text)),
+            author: sanitizePunctuation(asTrimmedString(parsedQuote.author)),
+            role: sanitizePunctuation(asTrimmedString(parsedQuote.role)),
+          }
+        : undefined;
+
+    const rawVisual = asTrimmedString(p.visual_type) as ProjectItem["visualType"];
+    const visualType = VISUAL_TYPES.includes(rawVisual)
+      ? rawVisual
+      : VISUAL_TYPES[idx % VISUAL_TYPES.length];
+
+    const link = asTrimmedString(p.link) || undefined;
+
+    return {
+      id: String(p.id ?? idx + 1),
+      num: String(idx + 1).padStart(2, "0"),
+      title,
+      repoName: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      category,
+      year,
+      stack: tags,
+      summary: desc || tagline,
+      role,
+      architecture,
+      impact: impactSummary,
+      tagline,
+      visualType,
+      imageUrl,
+      media,
+      link,
+      overview,
+      challenge,
+      approach,
+      result,
+      codeSnippet,
+      metrics,
+      quote,
+    };
+  });
+}
+
+function mapDbServices(rawServices: Record<string, unknown>[]): ServiceItem[] {
+  if (rawServices.length === 0) return SERVICES;
+
+  const mapped = rawServices
+    .map((s, idx) => {
+      const title = sanitizePunctuation(asTrimmedString(s.title));
+      const rawTheme = asTrimmedString(s.visual_theme) as ServiceItem["visualTheme"];
+      const visualTheme = SERVICE_THEMES.includes(rawTheme)
+        ? rawTheme
+        : SERVICE_THEMES[idx % SERVICE_THEMES.length];
+
+      return {
+        id: String(s.id ?? idx + 1),
+        layerName: `# Service / ${title || `Capability ${idx + 1}`}`,
+        title,
+        description: sanitizePunctuation(asTrimmedString(s.description)),
+        timeline: sanitizePunctuation(asTrimmedString(s.timeline)),
+        visualTheme,
+      };
+    })
+    .filter((s) => Boolean(s.title));
+
+  return mapped.length > 0 ? mapped : SERVICES;
+}
+
+function mapDbProcess(rawProcess: Record<string, unknown>[]): ProcessStep[] {
+  if (rawProcess.length === 0) return PROCESS_STEPS;
+
+  const mapped = rawProcess
+    .map((step, idx) => {
+      const rawAlign = asTrimmedString(step.align);
+      const align: "left" | "right" =
+        rawAlign === "right" ? "right" : rawAlign === "left" ? "left" : idx % 2 === 1 ? "right" : "left";
+      const rawTheme = asTrimmedString(step.visual_theme) as ProcessStep["visualTheme"];
+      const visualTheme = PROCESS_THEMES.includes(rawTheme)
+        ? rawTheme
+        : PROCESS_THEMES[idx % PROCESS_THEMES.length];
+
+      return {
+        id: String(step.id ?? idx + 1),
+        num: sanitizePunctuation(asTrimmedString(step.num) || String(idx + 1).padStart(2, "0")),
+        phase: sanitizePunctuation(asTrimmedString(step.phase)),
+        triggerLabel: sanitizePunctuation(asTrimmedString(step.trigger_label)),
+        title: sanitizePunctuation(asTrimmedString(step.title)),
+        description: sanitizePunctuation(asTrimmedString(step.description)),
+        align,
+        visualTheme,
+      };
+    })
+    .filter((step) => Boolean(step.title));
+
+  return mapped.length > 0 ? mapped : PROCESS_STEPS;
+}
+
+function mapDbNotes(rawNotes: Record<string, unknown>[]): JournalArticle[] {
+  if (rawNotes.length === 0) return JOURNAL_ARTICLES;
+
+  const mapped = rawNotes
+    .map((n, idx) => {
+      const id = String(n.id ?? idx + 1);
+      const title = sanitizePunctuation(asTrimmedString(n.title));
+      const rawTheme = asTrimmedString(n.visual_theme) as JournalArticle["visualTheme"];
+      const visualTheme = NOTE_THEMES.includes(rawTheme)
+        ? rawTheme
+        : NOTE_THEMES[idx % NOTE_THEMES.length];
+
+      return {
+        id,
+        slug: asTrimmedString(n.slug) || id,
+        title,
+        category: sanitizePunctuation(asTrimmedString(n.category) || "Engineering"),
+        date: sanitizePunctuation(asTrimmedString(n.date)),
+        readTime: sanitizePunctuation(asTrimmedString(n.read_time)),
+        excerpt: sanitizePunctuation(asTrimmedString(n.excerpt)),
+        content: sanitizePunctuation(asTrimmedString(n.content)),
+        imageUrl: asTrimmedString(n.image_url) || undefined,
+        featured: Boolean(Number(n.is_featured)),
+        visualTheme,
+      };
+    })
+    .filter((n) => Boolean(n.title));
+
+  return mapped.length > 0 ? mapped : JOURNAL_ARTICLES;
+}
+
+function mapDbFaqs(rawFaqs: Record<string, unknown>[]): FaqItem[] {
+  if (rawFaqs.length === 0) return FAQ_ITEMS;
+
+  const mapped = rawFaqs
+    .map((f, idx) => ({
+      id: String(f.id ?? idx + 1),
+      q: sanitizePunctuation(asTrimmedString(f.question)),
+      a: sanitizePunctuation(asTrimmedString(f.answer)),
+    }))
+    .filter((f) => Boolean(f.q && f.a));
+
+  return mapped.length > 0 ? mapped : FAQ_ITEMS;
 }
 
 async function safeGetArray(url: string): Promise<Record<string, unknown>[]> {
@@ -191,6 +499,10 @@ export function usePortfolioData(): LivePortfolioData {
     profile: DEFAULT_PROFILE,
     sectionCopy: DEFAULT_SECTION_COPY,
     projects: PROJECTS,
+    services: SERVICES,
+    processSteps: PROCESS_STEPS,
+    notes: JOURNAL_ARTICLES,
+    faqs: FAQ_ITEMS,
     experiences: EXPERIENCE_ITEMS,
     stats: DEFAULT_STATS,
     coreStack: CORE_STACK,
@@ -203,13 +515,29 @@ export function usePortfolioData(): LivePortfolioData {
     Promise.all([
       safeGetArray("/api/sections"),
       safeGetArray("/api/projects"),
+      safeGetArray("/api/services"),
+      safeGetArray("/api/process"),
+      safeGetArray("/api/notes"),
+      safeGetArray("/api/faqs"),
       safeGetArray("/api/experiences"),
       safeGetArray("/api/education"),
       safeGetArray("/api/skills"),
       safeGetArray("/api/about-stats"),
       safeGetObject("/api/settings"),
     ]).then(
-      ([sections, rawProjects, rawExperiences, rawEducation, rawSkills, rawStats, settings]) => {
+      ([
+        sections,
+        rawProjects,
+        rawServices,
+        rawProcess,
+        rawNotes,
+        rawFaqs,
+        rawExperiences,
+        rawEducation,
+        rawSkills,
+        rawStats,
+        settings,
+      ]) => {
         if (!active) return;
 
         const findSection = (slug: string) =>
@@ -227,198 +555,159 @@ export function usePortfolioData(): LivePortfolioData {
         const footerSec = findSection("footer");
 
         const fullName = sanitizePunctuation(
-          (hero.title as string) || DEFAULT_PROFILE.fullName
+          asTrimmedString(hero.title) || DEFAULT_PROFILE.fullName
         );
         const firstName = fullName.split(" ")[0] || DEFAULT_PROFILE.firstName;
+        const brandName =
+          sanitizePunctuation(asTrimmedString(settings.brand_name)) || `${firstName}.`;
+
+        const parsedRoles = asTrimmedString(settings.hero_roles)
+          .split(/\r?\n/)
+          .map((r) => sanitizePunctuation(r.trim()))
+          .filter(Boolean);
+        const heroRoles = parsedRoles.length > 0 ? parsedRoles : DEV_ROLES_CYCLE;
+
+        const aboutSubtitle = sanitizePunctuation(asTrimmedString(about.subtitle));
+        const aboutContent = asTrimmedString(about.content);
+        const splitBio = aboutContent
+          .split(/\r?\n\s*\r?\n/)
+          .map((p) => sanitizePunctuation(p.trim()))
+          .filter(Boolean);
+        const aboutBioParagraphs =
+          splitBio.length > 0
+            ? splitBio
+            : aboutSubtitle
+              ? [aboutSubtitle]
+              : DEFAULT_PROFILE.aboutBioParagraphs;
 
         const profile: PortfolioProfile = {
+          brandName,
           fullName,
           firstName,
-          role: sanitizePunctuation((hero.content as string) || DEFAULT_PROFILE.role),
-          heroIntro: sanitizePunctuation((hero.subtitle as string) || DEFAULT_PROFILE.heroIntro),
-          photoUrl: (hero.image_url as string) || DEFAULT_PROFILE.photoUrl,
-          aboutHeading: sanitizePunctuation((about.title as string) || DEFAULT_PROFILE.aboutHeading),
-          aboutStatement: sanitizePunctuation(
-            (about.subtitle as string) || DEFAULT_PROFILE.aboutStatement
+          role: sanitizePunctuation(asTrimmedString(hero.content) || DEFAULT_PROFILE.role),
+          heroRoles,
+          heroIntro: sanitizePunctuation(
+            asTrimmedString(hero.subtitle) || DEFAULT_PROFILE.heroIntro
           ),
-          aboutBioPrimary: sanitizePunctuation(
-            (about.subtitle as string) || DEFAULT_PROFILE.aboutBioPrimary
+          photoUrl: asTrimmedString(hero.image_url) || DEFAULT_PROFILE.photoUrl,
+          aboutHeading: sanitizePunctuation(
+            asTrimmedString(about.title) || DEFAULT_PROFILE.aboutHeading
           ),
-          aboutBioSecondary: sanitizePunctuation(
-            (about.content as string) || DEFAULT_PROFILE.aboutBioSecondary
+          aboutStatement: aboutSubtitle || DEFAULT_PROFILE.aboutStatement,
+          aboutBioParagraphs,
+          email: asTrimmedString(settings.email) || DEFAULT_PROFILE.email,
+          phone: asTrimmedString(settings.phone) || DEFAULT_PROFILE.phone,
+          location: sanitizePunctuation(
+            asTrimmedString(settings.location) || DEFAULT_PROFILE.location
           ),
-          email: settings.email || DEFAULT_PROFILE.email,
-          phone: settings.phone || DEFAULT_PROFILE.phone,
-          location: sanitizePunctuation(settings.location || DEFAULT_PROFILE.location),
-          linkedin: settings.linkedin || DEFAULT_PROFILE.linkedin,
-          github: settings.github || DEFAULT_PROFILE.github,
+          linkedin: asTrimmedString(settings.linkedin) || DEFAULT_PROFILE.linkedin,
+          github: asTrimmedString(settings.github) || DEFAULT_PROFILE.github,
         };
 
         const sectionCopy: SectionCopy = {
           projectsTitle: sanitizePunctuation(
-            (projectsSec.title as string) || DEFAULT_SECTION_COPY.projectsTitle
+            asTrimmedString(projectsSec.title) || DEFAULT_SECTION_COPY.projectsTitle
           ),
           projectsSubtitle: sanitizePunctuation(
-            (projectsSec.subtitle as string) || DEFAULT_SECTION_COPY.projectsSubtitle
+            asTrimmedString(projectsSec.subtitle) || DEFAULT_SECTION_COPY.projectsSubtitle
           ),
           servicesTitle: sanitizePunctuation(
-            (servicesSec.title as string) || DEFAULT_SECTION_COPY.servicesTitle
+            asTrimmedString(servicesSec.title) || DEFAULT_SECTION_COPY.servicesTitle
           ),
           servicesSubtitle: sanitizePunctuation(
-            (servicesSec.subtitle as string) || DEFAULT_SECTION_COPY.servicesSubtitle
+            asTrimmedString(servicesSec.subtitle) || DEFAULT_SECTION_COPY.servicesSubtitle
           ),
           processTitle: sanitizePunctuation(
-            (processSec.title as string) || DEFAULT_SECTION_COPY.processTitle
+            asTrimmedString(processSec.title) || DEFAULT_SECTION_COPY.processTitle
           ),
           processSubtitle: sanitizePunctuation(
-            (processSec.subtitle as string) || DEFAULT_SECTION_COPY.processSubtitle
+            asTrimmedString(processSec.subtitle) || DEFAULT_SECTION_COPY.processSubtitle
           ),
           notesTitle: sanitizePunctuation(
-            (notesSec.title as string) || DEFAULT_SECTION_COPY.notesTitle
+            asTrimmedString(notesSec.title) || DEFAULT_SECTION_COPY.notesTitle
           ),
           notesSubtitle: sanitizePunctuation(
-            (notesSec.subtitle as string) || DEFAULT_SECTION_COPY.notesSubtitle
+            asTrimmedString(notesSec.subtitle) || DEFAULT_SECTION_COPY.notesSubtitle
           ),
           experienceTitle: sanitizePunctuation(
-            (experienceSec.title as string) || DEFAULT_SECTION_COPY.experienceTitle
+            asTrimmedString(experienceSec.title) || DEFAULT_SECTION_COPY.experienceTitle
           ),
           skillsTitle: sanitizePunctuation(
-            (skillsSec.title as string) || DEFAULT_SECTION_COPY.skillsTitle
+            asTrimmedString(skillsSec.title) || DEFAULT_SECTION_COPY.skillsTitle
           ),
           contactTitle: sanitizePunctuation(
-            (contactSec.title as string) || DEFAULT_SECTION_COPY.contactTitle
+            asTrimmedString(contactSec.title) || DEFAULT_SECTION_COPY.contactTitle
           ),
           contactSubtitle: sanitizePunctuation(
-            (contactSec.subtitle as string) || DEFAULT_SECTION_COPY.contactSubtitle
+            asTrimmedString(contactSec.subtitle) || DEFAULT_SECTION_COPY.contactSubtitle
           ),
           contactAvailability: sanitizePunctuation(
-            (contactSec.content as string) || DEFAULT_SECTION_COPY.contactAvailability
+            asTrimmedString(contactSec.content) || DEFAULT_SECTION_COPY.contactAvailability
           ),
           footerTitle: sanitizePunctuation(
-            (footerSec.title as string) || DEFAULT_SECTION_COPY.footerTitle
+            asTrimmedString(footerSec.title) || DEFAULT_SECTION_COPY.footerTitle
           ),
           footerSubtitle: sanitizePunctuation(
-            (footerSec.subtitle as string) ||
-              DEFAULT_SECTION_COPY.footerSubtitle
+            asTrimmedString(footerSec.subtitle) || DEFAULT_SECTION_COPY.footerSubtitle
           ),
         };
 
-        const mappedProjects: ProjectItem[] =
-          rawProjects.length > 0
-            ? rawProjects.map((p, idx) => {
-                const title = sanitizePunctuation((p.title as string) || `Project ${idx + 1}`);
-                const tags = ((p.tags as string) || "")
-                  .split(",")
-                  .map((s) => sanitizePunctuation(s.trim()))
-                  .filter(Boolean);
-                const role = sanitizePunctuation((p.role as string) || "Software Developer");
-                const category = inferCategory(tags, role);
-                const mediaList = Array.isArray(p.media)
-                  ? (p.media as { url?: string }[])
-                  : [];
-                const imageUrl = mediaList[0]?.url || (p.image_url as string) || undefined;
-                const rawMetrics = Array.isArray(p.metrics)
-                  ? (p.metrics as { value?: string; label?: string }[])
-                  : [];
-                const metrics =
-                  rawMetrics.length > 0
-                    ? rawMetrics
-                        .filter((m) => m.value)
-                        .map((m) => ({
-                          value: sanitizePunctuation(m.value || ""),
-                          label: sanitizePunctuation(m.label || "Outcome"),
-                        }))
-                    : [
-                        { value: (p.year as string) || "2025", label: "Release year" },
-                        { value: `${Math.max(1, tags.length)}`, label: "Core technologies" },
-                        { value: "Prod", label: "Deployment status" },
-                      ];
-
-                const desc = sanitizePunctuation(
-                  (p.description as string) ||
-                    "Production software engineered for clarity, speed, and maintainability."
-                );
-
-                return {
-                  id: String(p.id ?? idx + 1),
-                  num: String(idx + 1).padStart(2, "0"),
-                  title,
-                  repoName: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-                  category,
-                  year: sanitizePunctuation((p.year as string) || "2025"),
-                  stack: tags.length > 0 ? tags : ["Flutter", "Next.js", "REST API"],
-                  summary: desc,
-                  role,
-                  architecture: tags.slice(0, 2).join(" + ") || "Modular Architecture",
-                  impact: sanitizePunctuation(
-                    metrics[0]?.value ? `${metrics[0].value} ${metrics[0].label}` : "Production"
-                  ),
-                  tagline: desc,
-                  visualType: VISUAL_TYPES[idx % VISUAL_TYPES.length],
-                  imageUrl,
-                  link: (p.link as string) || undefined,
-                  overview: sanitizePunctuation((p.paragraph1 as string) || desc),
-                  challenge: sanitizePunctuation(
-                    (p.problem as string) ||
-                      "Streamlining operational complexity while keeping the interface responsive and dependable."
-                  ),
-                  approach: sanitizePunctuation(
-                    (p.solution as string) ||
-                      (p.paragraph2 as string) ||
-                      "Engineered modular architecture with clean state flow, typed contracts, and real-device validation."
-                  ),
-                  result: sanitizePunctuation(
-                    (p.impact as string) ||
-                      "Shipped reliably to production with measurable speed and usability improvements."
-                  ),
-                  metrics,
-                };
-              })
-            : PROJECTS;
+        const mappedProjects = mapDbProjects(rawProjects);
+        const mappedServices = mapDbServices(rawServices);
+        const mappedProcess = mapDbProcess(rawProcess);
+        const mappedNotes = mapDbNotes(rawNotes);
+        const mappedFaqs = mapDbFaqs(rawFaqs);
 
         const mappedExp: PortfolioExperience[] = [
           ...rawExperiences.map((e) => ({
-            period: sanitizePunctuation((e.period as string) || "2024 - NOW"),
-            role: sanitizePunctuation((e.position as string) || "Software Developer"),
-            company: sanitizePunctuation((e.company as string) || ""),
-            detail: sanitizePunctuation((e.description as string) || ""),
+            period: sanitizePunctuation(asTrimmedString(e.period)),
+            role: sanitizePunctuation(asTrimmedString(e.position) || "Software Developer"),
+            company: sanitizePunctuation(asTrimmedString(e.company)),
+            detail: sanitizePunctuation(asTrimmedString(e.description)),
           })),
           ...rawEducation.map((ed) => ({
-            period: sanitizePunctuation((ed.period as string) || ""),
-            role: sanitizePunctuation((ed.degree as string) || ""),
-            company: sanitizePunctuation((ed.institution as string) || ""),
-            detail: sanitizePunctuation((ed.description as string) || ""),
+            period: sanitizePunctuation(asTrimmedString(ed.period)),
+            role: sanitizePunctuation(asTrimmedString(ed.degree)),
+            company: sanitizePunctuation(asTrimmedString(ed.institution)),
+            detail: sanitizePunctuation(asTrimmedString(ed.description)),
           })),
         ];
 
         const mappedStats: PortfolioStat[] =
           rawStats.length > 0
             ? rawStats.slice(0, 4).map((s) => ({
-                value: sanitizePunctuation((s.value as string) || ""),
-                label: sanitizePunctuation((s.label as string) || ""),
+                value: sanitizePunctuation(asTrimmedString(s.value)),
+                label: sanitizePunctuation(asTrimmedString(s.label)),
               }))
             : DEFAULT_STATS;
 
-        const skillTitles = rawSkills
-          .map((s) => sanitizePunctuation((s.title as string) || "").trim())
+        const heroSkills = rawSkills
+          .filter((s) => s.show_in_hero !== 0 && s.show_in_hero !== false)
+          .map((s) => sanitizePunctuation(asTrimmedString(s.title)))
           .filter(Boolean);
+
+        const allSkillTitles = rawSkills
+          .map((s) => sanitizePunctuation(asTrimmedString(s.title)))
+          .filter(Boolean);
+
+        const coreStack =
+          heroSkills.length > 0
+            ? heroSkills.slice(0, 7)
+            : allSkillTitles.length > 0
+              ? allSkillTitles.slice(0, 7)
+              : CORE_STACK;
 
         const mappedToolkit: PortfolioToolkitItem[] =
           rawSkills.length > 0
-            ? rawSkills.slice(0, 6).map((s) => {
-                const name = sanitizePunctuation((s.title as string) || "Tool");
-                const badge = name
-                  .split(/\s+/)
-                  .map((w) => w[0])
-                  .join("")
-                  .slice(0, 2)
+            ? rawSkills.slice(0, 8).map((s) => {
+                const name = sanitizePunctuation(asTrimmedString(s.title) || "Tool");
+                const explicitBadge = sanitizePunctuation(asTrimmedString(s.badge))
+                  .slice(0, 3)
                   .toUpperCase();
                 return {
-                  badge: badge || "DV",
+                  badge: explicitBadge || makeBadge(name),
                   name,
-                  note: sanitizePunctuation(
-                    (s.description as string) || "Production engineering stack."
-                  ),
+                  note: sanitizePunctuation(asTrimmedString(s.description)),
                 };
               })
             : TOOLKIT_ITEMS;
@@ -427,9 +716,13 @@ export function usePortfolioData(): LivePortfolioData {
           profile,
           sectionCopy,
           projects: mappedProjects,
+          services: mappedServices,
+          processSteps: mappedProcess,
+          notes: mappedNotes,
+          faqs: mappedFaqs,
           experiences: mappedExp.length > 0 ? mappedExp : EXPERIENCE_ITEMS,
           stats: mappedStats,
-          coreStack: skillTitles.length > 0 ? skillTitles.slice(0, 7) : CORE_STACK,
+          coreStack,
           toolkit: mappedToolkit,
         });
       }

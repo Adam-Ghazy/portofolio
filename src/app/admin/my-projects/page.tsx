@@ -1,16 +1,27 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Briefcase,
+  Code2,
+  ExternalLink,
+  Film,
+  Images,
+  Layers,
+  Pencil,
+  Plus,
+  Quote,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
 import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import {ArrowDown, ArrowUp, Briefcase, ExternalLink, Film, Images, Pencil, Plus, Trash2, Upload} from 'lucide-react'
 import { FormModal } from '@/components/admin/form-modal'
 import { useReorder } from '@/components/admin/use-reorder'
-import { toast } from 'sonner'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,73 +32,126 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { LangTabs, AutoTranslateButton } from '@/components/admin/lang-tabs'
 import { Badge } from '@/components/ui/badge'
-import { MIN_PROJECT_MEDIA, countProjectMedia } from '@/lib/project-media-rules'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import type { Project, ProjectMedia, ProjectMetric } from '@/types/admin'
 
-interface MediaItem {
+const CATEGORIES = ['Mobile', 'Full-Stack', 'Frontend', 'Backend / API'] as const
+
+const VISUAL_THEMES = [
+  { value: '__none__', label: 'Auto / None' },
+  { value: 'pulsepay', label: 'PulsePay (Fintech / Mobile)' },
+  { value: 'trackflow', label: 'TrackFlow (Logistics / Ops)' },
+  { value: 'devkit', label: 'DevKit (Developer Tooling)' },
+  { value: 'gatekeeper', label: 'Gatekeeper (Auth / Security)' },
+  { value: 'fieldops', label: 'FieldOps (Offline Mobile)' },
+  { value: 'metricpulse', label: 'MetricPulse (Analytics)' },
+] as const
+
+interface ProjectFormMedia {
   media_type: string
   url: string
   caption: string
-  caption_id: string
 }
 
-interface Project {
-  id: number
+interface ProjectFormState {
   title: string
-  title_id?: string
-  description: string
-  description_id?: string
-  problem?: string
-  problem_id?: string
-  solution?: string
-  solution_id?: string
-  impact?: string
-  impact_id?: string
-  contributions?: string
-  contributions_id?: string
+  category: string
   year: string
   role: string
-  role_id?: string
+  architecture: string
   tags: string
-  link?: string
-  sort_order: number
-  is_active: number
-  media?: MediaItem[]
+  link: string
+  tagline: string
+  description: string
+  visual_type: string
+  image_url: string
+  paragraph1: string
+  problem: string
+  solution: string
+  impact: string
+  metrics: ProjectMetric[]
+  media: ProjectFormMedia[]
+  includeCode: boolean
+  codeFilename: string
+  codeLanguage: string
+  codeContent: string
+  includeQuote: boolean
+  quoteText: string
+  quoteAuthor: string
+  quoteRole: string
 }
 
-const emptyForm = {
+const emptyForm: ProjectFormState = {
   title: '',
-  title_id: '',
-  description: '',
-  description_id: '',
-  problem: '',
-  problem_id: '',
-  solution: '',
-  solution_id: '',
-  impact: '',
-  impact_id: '',
-  contributions: '',
-  contributions_id: '',
+  category: 'Full-Stack',
   year: '',
   role: '',
-  role_id: '',
+  architecture: '',
   tags: '',
   link: '',
-  media: [] as MediaItem[],
+  tagline: '',
+  description: '',
+  visual_type: '',
+  image_url: '',
+  paragraph1: '',
+  problem: '',
+  solution: '',
+  impact: '',
+  metrics: [],
+  media: [],
+  includeCode: false,
+  codeFilename: '',
+  codeLanguage: 'typescript',
+  codeContent: '',
+  includeQuote: false,
+  quoteText: '',
+  quoteAuthor: '',
+  quoteRole: '',
+}
+
+function getNarrativeCount(p: Project): number {
+  return [p.paragraph1, p.problem, p.solution, p.impact].filter(
+    (s) => typeof s === 'string' && s.trim().length > 0
+  ).length
+}
+
+function getCoverMedia(p: Project): { url: string; isVideo: boolean } | null {
+  if (p.media && p.media.length > 0 && p.media[0].url) {
+    return { url: p.media[0].url, isVideo: p.media[0].media_type === 'video' }
+  }
+  if (p.image_url && p.image_url.trim()) {
+    return { url: p.image_url.trim(), isVideo: false }
+  }
+  return null
 }
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
-  const { move: moveProject } = useReorder('projects', projects, setProjects, fetchProjects)
+  const { move: moveProject, saving: reordering } = useReorder(
+    'projects',
+    projects,
+    setProjects,
+    fetchProjects
+  )
   const [editing, setEditing] = useState<Project | null>(null)
   const [deleteId, setDeleteId] = useState<number | null>(null)
-  const [formData, setFormData] = useState(emptyForm)
+  const [formData, setFormData] = useState<ProjectFormState>(emptyForm)
   const [formOpen, setFormOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [uploadingMedia, setUploadingMedia] = useState(false)
-  const [activeLangTab, setActiveLangTab] = useState<'id' | 'en'>('id')
-  const [isTranslating, setIsTranslating] = useState(false)
 
   useEffect(() => {
     fetchProjects()
@@ -97,7 +161,8 @@ export default function ProjectsPage() {
     try {
       const res = await fetch('/api/projects')
       if (!res.ok) throw new Error()
-      setProjects(await res.json())
+      const data = await res.json()
+      setProjects(Array.isArray(data) ? data : [])
     } catch {
       toast.error('Failed to load projects')
     } finally {
@@ -105,80 +170,133 @@ export default function ProjectsPage() {
     }
   }
 
-  async function handleAutoTranslateToEn() {
-    setIsTranslating(true)
-    try {
-      const translateField = async (text?: string) => {
-        if (!text || text.trim() === '') return ''
-        const res = await fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, from: 'id', to: 'en' }),
-        })
-        if (!res.ok) return text
-        const data = await res.json()
-        return data.translatedText || text
-      }
+  function openCreate() {
+    setEditing(null)
+    setFormData(emptyForm)
+    setFormOpen(true)
+  }
 
-      const [enTitle, enDesc, enProblem, enSolution, enImpact, enContrib, enRole] = await Promise.all([
-        formData.title_id ? translateField(formData.title_id) : Promise.resolve(formData.title),
-        formData.description_id ? translateField(formData.description_id) : Promise.resolve(formData.description),
-        formData.problem_id ? translateField(formData.problem_id) : Promise.resolve(formData.problem),
-        formData.solution_id ? translateField(formData.solution_id) : Promise.resolve(formData.solution),
-        formData.impact_id ? translateField(formData.impact_id) : Promise.resolve(formData.impact),
-        formData.contributions_id ? translateField(formData.contributions_id) : Promise.resolve(formData.contributions),
-        formData.role_id ? translateField(formData.role_id) : Promise.resolve(formData.role),
-      ])
+  function handleEdit(p: Project) {
+    const hasCode = Boolean(
+      p.code_snippet && (p.code_snippet.code?.trim() || p.code_snippet.filename?.trim())
+    )
+    const hasQuote = Boolean(
+      p.quote && (p.quote.text?.trim() || p.quote.author?.trim())
+    )
 
-      setFormData((prev) => ({
-        ...prev,
-        title: enTitle || prev.title,
-        description: enDesc || prev.description,
-        problem: enProblem || prev.problem,
-        solution: enSolution || prev.solution,
-        impact: enImpact || prev.impact,
-        contributions: enContrib || prev.contributions,
-        role: enRole || prev.role,
-      }))
-      toast.success('Successfully translated Indonesian to English')
-    } catch {
-      toast.error('Failed to auto-translate')
-    } finally {
-      setIsTranslating(false)
-    }
+    setEditing(p)
+    setFormData({
+      title: p.title ?? '',
+      category: p.category || 'Full-Stack',
+      year: p.year ?? '',
+      role: p.role ?? '',
+      architecture: p.architecture ?? '',
+      tags: p.tags ?? '',
+      link: p.link ?? '',
+      tagline: p.tagline ?? '',
+      description: p.description ?? '',
+      visual_type: p.visual_type ?? '',
+      image_url: p.image_url ?? '',
+      paragraph1: p.paragraph1 ?? '',
+      problem: p.problem ?? '',
+      solution: p.solution ?? '',
+      impact: p.impact ?? '',
+      metrics: Array.isArray(p.metrics)
+        ? p.metrics.map((m) => ({ value: m.value ?? '', label: m.label ?? '' }))
+        : [],
+      media: Array.isArray(p.media)
+        ? p.media.map((m: ProjectMedia) => ({
+            media_type: m.media_type || 'image',
+            url: m.url,
+            caption: m.caption ?? '',
+          }))
+        : [],
+      includeCode: hasCode,
+      codeFilename: p.code_snippet?.filename ?? '',
+      codeLanguage: p.code_snippet?.language || 'typescript',
+      codeContent: p.code_snippet?.code ?? '',
+      includeQuote: hasQuote,
+      quoteText: p.quote?.text ?? '',
+      quoteAuthor: p.quote?.author ?? '',
+      quoteRole: p.quote?.role ?? '',
+    })
+    setFormOpen(true)
+  }
+
+  function handleCancel() {
+    setEditing(null)
+    setFormData(emptyForm)
+    setFormOpen(false)
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-
-    const count = countProjectMedia(formData.media)
-    if (count < MIN_PROJECT_MEDIA) {
-      toast.error(`Minimal ${MIN_PROJECT_MEDIA} media bukti (gambar/video). Saat ini ${count}.`)
+    if (!formData.title.trim()) {
+      toast.error('Project title is required')
       return
     }
 
+    setSubmitting(true)
     try {
+      const cleanMedia = formData.media
+        .filter((m) => m.url.trim() !== '')
+        .map((m, i) => ({
+          media_type: m.media_type || 'image',
+          url: m.url.trim(),
+          caption: m.caption.trim(),
+          sort_order: i,
+        }))
+
+      const cleanMetrics = formData.metrics
+        .map((m) => ({ value: m.value.trim(), label: m.label.trim() }))
+        .filter((m) => m.value !== '' || m.label !== '')
+
+      const codeSnippet =
+        formData.includeCode && formData.codeContent.trim()
+          ? {
+              filename: formData.codeFilename.trim() || 'snippet.ts',
+              language: formData.codeLanguage.trim() || 'typescript',
+              code: formData.codeContent,
+            }
+          : null
+
+      const quote =
+        formData.includeQuote && formData.quoteText.trim()
+          ? {
+              text: formData.quoteText.trim(),
+              author: formData.quoteAuthor.trim(),
+              role: formData.quoteRole.trim(),
+            }
+          : null
+
+      const coverUrl = cleanMedia[0]?.url || formData.image_url.trim() || ''
+
+      const body = {
+        title: formData.title.trim(),
+        category: formData.category || 'Full-Stack',
+        year: formData.year.trim(),
+        role: formData.role.trim(),
+        architecture: formData.architecture.trim(),
+        tags: formData.tags.trim(),
+        link: formData.link.trim(),
+        tagline: formData.tagline.trim(),
+        description: formData.description.trim(),
+        visual_type: formData.visual_type.trim(),
+        image_url: coverUrl,
+        paragraph1: formData.paragraph1.trim(),
+        problem: formData.problem.trim(),
+        solution: formData.solution.trim(),
+        impact: formData.impact.trim(),
+        metrics: cleanMetrics,
+        media: cleanMedia,
+        code_snippet: codeSnippet,
+        quote,
+        sort_order: editing ? editing.sort_order : projects.length,
+        is_active: editing ? editing.is_active : 1,
+      }
+
       const url = editing ? `/api/projects/${editing.id}` : '/api/projects'
       const method = editing ? 'PUT' : 'POST'
-      const body = {
-        ...formData,
-        title: formData.title || formData.title_id,
-        title_id: formData.title_id || formData.title,
-        description: formData.description || formData.description_id,
-        description_id: formData.description_id || formData.description,
-        problem: formData.problem || formData.problem_id,
-        problem_id: formData.problem_id || formData.problem,
-        solution: formData.solution || formData.solution_id,
-        solution_id: formData.solution_id || formData.solution,
-        impact: formData.impact || formData.impact_id,
-        impact_id: formData.impact_id || formData.impact,
-        contributions: formData.contributions || formData.contributions_id,
-        contributions_id: formData.contributions_id || formData.contributions,
-        role: formData.role || formData.role_id,
-        role_id: formData.role_id || formData.role,
-        media: formData.media.map((m, i) => ({ ...m, sort_order: i })),
-        ...(editing ? { sort_order: editing.sort_order, is_active: editing.is_active } : { sort_order: 0, is_active: 1 }),
-      }
 
       const res = await fetch(url, {
         method,
@@ -186,14 +304,18 @@ export default function ProjectsPage() {
         body: JSON.stringify(body),
       })
 
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.error || 'Failed to save project')
+      }
+
       toast.success(editing ? 'Project updated' : 'Project created')
-      setFormData(emptyForm)
-      setEditing(null)
-      setFormOpen(false)
+      handleCancel()
       fetchProjects()
-    } catch {
-      toast.error('Failed to save project')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save project')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -216,16 +338,25 @@ export default function ProjectsPage() {
     if (!file) return
 
     const isVideo = file.type.startsWith('video/')
-    const allowedImages = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml']
+    const allowedImages = [
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/svg+xml',
+    ]
 
     if (!isVideo && !allowedImages.includes(file.type)) {
-      toast.error('Format tidak didukung. Gunakan JPG, PNG, WEBP, GIF, SVG, MP4, WEBM, atau MOV.')
+      toast.error('Unsupported file type. Use JPG, PNG, WEBP, GIF, SVG, MP4, WEBM, or MOV.')
+      e.target.value = ''
       return
     }
 
     const maxSize = isVideo ? 50 * 1024 * 1024 : 5 * 1024 * 1024
     if (file.size > maxSize) {
-      toast.error(isVideo ? 'Video terlalu besar. Maksimal 50MB.' : 'Gambar terlalu besar. Maksimal 5MB.')
+      toast.error(isVideo ? 'Video exceeds 50MB limit.' : 'Image exceeds 5MB limit.')
+      e.target.value = ''
       return
     }
 
@@ -240,20 +371,27 @@ export default function ProjectsPage() {
         throw new Error(err.error || 'Upload failed')
       }
       const data = await res.json()
-      setFormData((prev) => ({
-        ...prev,
-        media: [...prev.media, { media_type: data.media_type || 'image', url: data.url, caption: '', caption_id: '' }],
-      }))
-      toast.success(isVideo ? 'Video berhasil diupload' : 'Gambar berhasil diupload & dikonversi ke WebP')
-    } catch (err: any) {
-      toast.error(err.message || 'Gagal mengupload media')
+      setFormData((prev) => {
+        const nextMedia = [
+          ...prev.media,
+          { media_type: data.media_type || 'image', url: data.url, caption: '' },
+        ]
+        return {
+          ...prev,
+          media: nextMedia,
+          image_url: prev.image_url || (data.media_type !== 'video' ? data.url : ''),
+        }
+      })
+      toast.success(isVideo ? 'Video uploaded' : 'Image uploaded and converted to WebP')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload media')
     } finally {
       setUploadingMedia(false)
       e.target.value = ''
     }
   }
 
-  function updateMedia(idx: number, patch: Partial<MediaItem>) {
+  function updateMedia(idx: number, patch: Partial<ProjectFormMedia>) {
     setFormData((prev) => ({
       ...prev,
       media: prev.media.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
@@ -266,73 +404,66 @@ export default function ProjectsPage() {
       const target = idx + dir
       if (target < 0 || target >= next.length) return prev
       ;[next[idx], next[target]] = [next[target], next[idx]]
-      return { ...prev, media: next }
+      return {
+        ...prev,
+        media: next,
+        image_url: next[0]?.url || prev.image_url,
+      }
     })
   }
 
   function removeMedia(idx: number) {
-    setFormData((prev) => ({ ...prev, media: prev.media.filter((_, i) => i !== idx) }))
-  }
-
-  function handleEdit(p: Project) {
-    setEditing(p)
-    setFormData({
-      title: p.title ?? '',
-      title_id: p.title_id ?? '',
-      description: p.description ?? '',
-      description_id: p.description_id ?? '',
-      problem: p.problem ?? '',
-      problem_id: p.problem_id ?? '',
-      solution: p.solution ?? '',
-      solution_id: p.solution_id ?? '',
-      impact: p.impact ?? '',
-      impact_id: p.impact_id ?? '',
-      contributions: p.contributions ?? '',
-      contributions_id: p.contributions_id ?? '',
-      year: p.year ?? '',
-      role: p.role ?? '',
-      role_id: p.role_id ?? '',
-      tags: p.tags ?? '',
-      link: p.link ?? '',
-      media: (p.media || []).map((m) => ({
-        media_type: m.media_type || 'image',
-        url: m.url,
-        caption: m.caption ?? '',
-        caption_id: m.caption_id ?? '',
-      })),
+    setFormData((prev) => {
+      const removed = prev.media[idx]
+      const nextMedia = prev.media.filter((_, i) => i !== idx)
+      const nextCover =
+        nextMedia[0]?.url ||
+        (removed && prev.image_url === removed.url ? '' : prev.image_url)
+      return {
+        ...prev,
+        media: nextMedia,
+        image_url: nextCover,
+      }
     })
-    setFormOpen(true)
   }
 
-  function handleCancel() {
-    setEditing(null)
-    setFormData(emptyForm)
-    setFormOpen(false)
+  function addMetric() {
+    setFormData((prev) => ({
+      ...prev,
+      metrics: [...prev.metrics, { value: '', label: '' }],
+    }))
   }
 
-  const mediaCount = countProjectMedia(formData.media)
-  const mediaError =
-    mediaCount < MIN_PROJECT_MEDIA
-      ? `Minimal ${MIN_PROJECT_MEDIA} media bukti (gambar/video). Saat ini ${mediaCount}.`
-      : null
+  function updateMetric(idx: number, patch: Partial<ProjectMetric>) {
+    setFormData((prev) => ({
+      ...prev,
+      metrics: prev.metrics.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
+    }))
+  }
+
+  function removeMetric(idx: number) {
+    setFormData((prev) => ({
+      ...prev,
+      metrics: prev.metrics.filter((_, i) => i !== idx),
+    }))
+  }
 
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
         <AdminPageHeader
           title="Projects"
-          description={`${projects.length} projects managed for your Selected Projects grid and Case Studies.`}
+          description="Manage portfolio projects and full case study pages (Overview, Challenge, Approach, Result, Metrics, Code & Quote)."
           actions={
-            <Button
-              onClick={() => {
-                setEditing(null)
-                setFormData(emptyForm)
-                setFormOpen(true)
-              }}
-            >
-              <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
-              Add Project
-            </Button>
+            <div className="flex items-center gap-2.5">
+              <Badge variant="secondary" className="h-7 px-3 text-[12px]">
+                {projects.length} {projects.length === 1 ? 'Project' : 'Projects'}
+              </Badge>
+              <Button onClick={openCreate}>
+                <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.6} />
+                Add Project
+              </Button>
+            </div>
           }
         />
 
@@ -345,409 +476,773 @@ export default function ProjectsPage() {
               handleCancel()
             }
           }}
-          title={editing ? 'Edit Project' : 'Add Project'}
-          description={
-            editing
-              ? 'Update project details and case study metrics'
-              : 'Add a new portfolio project with bilingual details'
-          }
+          title={editing ? `Edit Project: ${editing.title}` : 'Add Project'}
+          description="Configure card metadata, spec strip, case study narrative, metrics, media, code snippet, and testimonial."
           wide
-          headerExtra={
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <LangTabs
-                value={activeLangTab}
-                onChange={setActiveLangTab}
-                idLabel="Indonesian (ID)"
-                enLabel="English (EN)"
-              />
-              <AutoTranslateButton
-                onClick={handleAutoTranslateToEn}
-                busy={isTranslating}
-                disabled={isTranslating || (!formData.title_id && !formData.description_id)}
-              />
-            </div>
-          }
           footer={
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" className="flex-1" onClick={handleCancel}>
+            <div className="flex items-center justify-end gap-2.5">
+              <Button type="button" variant="outline" onClick={handleCancel} disabled={submitting}>
                 Cancel
               </Button>
-              <Button type="submit" form="project-form" className="flex-1" disabled={!!mediaError}>
-                {editing ? 'Update Project' : 'Add Project'}
+              <Button type="submit" form="project-form" disabled={submitting || uploadingMedia}>
+                {submitting ? 'Saving...' : editing ? 'Save Changes' : 'Create Project'}
               </Button>
             </div>
           }
         >
-        <form id="project-form" onSubmit={handleSubmit} className="space-y-4">
-                {activeLangTab === 'id' ? (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="title_id">Judul Proyek (ID) *</Label>
-                      <Input
-                        id="title_id"
-                        placeholder="contoh: FoodLAB - Platform Pemesanan Makanan Kampus"
-                        value={formData.title_id}
-                        onChange={(e) => setFormData({ ...formData, title_id: e.target.value })}
-                        required={!formData.title}
-                      />
-                    </div>
+          <form id="project-form" onSubmit={handleSubmit} className="space-y-5">
+            {/* 1. Basics & Spec Strip */}
+            <section className="space-y-4 rounded-[12px] border border-border bg-sidebar/40 p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-label-section uppercase text-muted-foreground">
+                  1. Basics & Spec Strip
+                </h3>
+                <span className="text-label-sm text-muted-foreground">Cards + Case Study Hero</span>
+              </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="role_id">Peran / Role (ID)</Label>
-                      <Input
-                        id="role_id"
-                        placeholder="contoh: Pengembang Aplikasi Mobile (Flutter)"
-                        value={formData.role_id}
-                        onChange={(e) => setFormData({ ...formData, role_id: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="description_id">Deskripsi Ringkas (ID) *</Label>
-                      <Textarea
-                        id="description_id"
-                        placeholder="Deskripsi ikhtisar proyek..."
-                        value={formData.description_id}
-                        onChange={(e) => setFormData({ ...formData, description_id: e.target.value })}
-                        rows={3}
-                        required={!formData.description}
-                      />
-                    </div>
-
-                    {/* Case Study Fields ID */}
-                    <div className="space-y-3 rounded-[12px] border border-border bg-sidebar p-4">
-                      <span className="text-label-section text-muted-foreground">Studi Kasus (ID)</span>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="problem_id">1. Masalah Operasional (ID)</Label>
-                        <Textarea
-                          id="problem_id"
-                          placeholder="contoh: Kantin kampus mengalami penumpukan antrean parah..."
-                          value={formData.problem_id}
-                          onChange={(e) => setFormData({ ...formData, problem_id: e.target.value })}
-                          rows={2}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="solution_id">2. Solusi Rekayasa (ID)</Label>
-                        <Textarea
-                          id="solution_id"
-                          placeholder="contoh: Merancang dan merilis FoodLAB dengan Flutter & notifikasi push..."
-                          value={formData.solution_id}
-                          onChange={(e) => setFormData({ ...formData, solution_id: e.target.value })}
-                          rows={2}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="impact_id">3. Dampak Terukur (ID)</Label>
-                        <Textarea
-                          id="impact_id"
-                          placeholder="contoh: Meraih pendanaan Rp20 Juta · 300+ pengguna aktif · Pangkas waktu tunggu 60%..."
-                          value={formData.impact_id}
-                          onChange={(e) => setFormData({ ...formData, impact_id: e.target.value })}
-                          rows={2}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Contributions ID */}
-                    <div className="space-y-1.5 rounded-[12px] border border-border bg-sidebar p-4">
-                      <Label htmlFor="contributions_id">Kontribusi Saya (ID)</Label>
-                      <Textarea
-                        id="contributions_id"
-                        placeholder={'Satu kontribusi per baris, contoh:\nMerancang arsitektur aplikasi Flutter dengan Provider.\nMembangun integrasi REST API untuk alur pemesanan.'}
-                        value={formData.contributions_id}
-                        onChange={(e) => setFormData({ ...formData, contributions_id: e.target.value })}
-                        rows={4}
-                      />
-                      <p className="text-label-md text-muted-foreground">Tampilkan apa saja yang Anda kerjakan di proyek ini — satu poin per baris.</p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="title">Title (EN) *</Label>
-                      <Input
-                        id="title"
-                        placeholder="e.g. FoodLAB - Campus Food Ordering Platform"
-                        value={formData.title}
-                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                        required={!formData.title_id}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="role">Role (EN)</Label>
-                      <Input
-                        id="role"
-                        placeholder="e.g. Mobile App Developer (Flutter)"
-                        value={formData.role}
-                        onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="description">Overview Description (EN) *</Label>
-                      <Textarea
-                        id="description"
-                        placeholder="Overview description of the project..."
-                        value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        rows={3}
-                        required={!formData.description_id}
-                      />
-                    </div>
-
-                    {/* Case Study Fields EN */}
-                    <div className="space-y-3 rounded-[12px] border border-border bg-sidebar p-4">
-                      <span className="text-label-section text-muted-foreground">Case Study Breakdown (EN)</span>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="problem">1. Operational Problem (EN)</Label>
-                        <Textarea
-                          id="problem"
-                          placeholder="e.g. The campus canteen experienced severe overcrowding with 200+ students queuing daily..."
-                          value={formData.problem}
-                          onChange={(e) => setFormData({ ...formData, problem: e.target.value })}
-                          rows={2}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="solution">2. Technical Solution (EN)</Label>
-                        <Textarea
-                          id="solution"
-                          placeholder="e.g. Engineered and launched FoodLAB mobile ordering platform with real-time push notifications..."
-                          value={formData.solution}
-                          onChange={(e) => setFormData({ ...formData, solution: e.target.value })}
-                          rows={2}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="impact">3. Impact & Metrics (EN)</Label>
-                        <Textarea
-                          id="impact"
-                          placeholder="e.g. Secured IDR 20M funding · 300+ users · 60% wait reduction · Published on Google Play Store..."
-                          value={formData.impact}
-                          onChange={(e) => setFormData({ ...formData, impact: e.target.value })}
-                          rows={2}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Contributions EN */}
-                    <div className="space-y-1.5 rounded-[12px] border border-border bg-sidebar p-4">
-                      <Label htmlFor="contributions">My Contributions (EN)</Label>
-                      <Textarea
-                        id="contributions"
-                        placeholder={'One contribution per line, e.g.:\nEngineered the Flutter app architecture with Provider.\nBuilt the REST API integration for ordering flows.'}
-                        value={formData.contributions}
-                        onChange={(e) => setFormData({ ...formData, contributions: e.target.value })}
-                        rows={4}
-                      />
-                      <p className="text-label-md text-muted-foreground">Explain what you personally worked on in this project — one point per line.</p>
-                    </div>
-                  </>
-                )}
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="year">Year</Label>
-                    <Input
-                      id="year"
-                      placeholder="2024 - 2025"
-                      value={formData.year}
-                      onChange={(e) => setFormData({ ...formData, year: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="tags">Tags (comma-separated)</Label>
-                    <Input
-                      id="tags"
-                      placeholder="Flutter, Dart, Provider, REST API"
-                      value={formData.tags}
-                      onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                    />
-                  </div>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="proj-title">Title *</Label>
+                  <Input
+                    id="proj-title"
+                    placeholder="e.g. FoodLAB Campus Ordering"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    required
+                  />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="link">Project URL</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="proj-category">Category</Label>
+                  <Select
+                    value={formData.category}
+                    onValueChange={(value) => setFormData({ ...formData, category: value })}
+                  >
+                    <SelectTrigger id="proj-category">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proj-year">Year</Label>
                   <Input
-                    id="link"
+                    id="proj-year"
+                    placeholder="2025"
+                    value={formData.year}
+                    onChange={(e) => setFormData({ ...formData, year: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proj-role">Role</Label>
+                  <Input
+                    id="proj-role"
+                    placeholder="Mobile & Full-Stack Developer"
+                    value={formData.role}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proj-arch">Architecture</Label>
+                  <Input
+                    id="proj-arch"
+                    placeholder="Flutter + Laravel + PostgreSQL"
+                    value={formData.architecture}
+                    onChange={(e) => setFormData({ ...formData, architecture: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proj-tags">Stack / Tags (comma-separated)</Label>
+                  <Input
+                    id="proj-tags"
+                    placeholder="Flutter, Laravel, MySQL"
+                    value={formData.tags}
+                    onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proj-link">Live / Repository URL</Label>
+                  <Input
+                    id="proj-link"
                     type="url"
-                    placeholder="https://play.google.com/..."
+                    placeholder="https://github.com/username/project"
                     value={formData.link}
                     onChange={(e) => setFormData({ ...formData, link: e.target.value })}
                   />
                 </div>
 
-                {/* Evidence Media Gallery Manager */}
-                <div className="space-y-3 rounded-[12px] border border-border bg-sidebar p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <Label className="flex items-center gap-1.5">
-                      <Images className="h-4 w-4" strokeWidth={1.5} />
-                      Media Bukti (Gambar / Video)
-                    </Label>
-                    <span className="text-label-md text-muted-foreground">
-                      {mediaCount} / {MIN_PROJECT_MEDIA} media
-                    </span>
-                  </div>
-                  <label className="block cursor-pointer">
-                    <Button type="button" variant="outline" className="pointer-events-none w-full" disabled={uploadingMedia} asChild>
-                      <span>
-                        <Upload className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                        {uploadingMedia ? 'Uploading...' : 'Upload Gambar / Video Bukti'}
-                      </span>
-                    </Button>
-                    <input type="file" onChange={handleMediaUpload} className="hidden" accept=".jpg,.jpeg,.png,.webp,.gif,.svg,.mp4,.webm,.mov,.mkv,image/*,video/mp4,video/webm,video/quicktime" disabled={uploadingMedia} />
-                  </label>
-                  <p className="text-body-sm text-muted-foreground">
-                    Gambar → WebP (maks 5MB). Video maks 50MB.
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="proj-tagline">Tagline</Label>
+                  <Input
+                    id="proj-tagline"
+                    placeholder="Short 1-line hero subtitle for the Case Study page"
+                    value={formData.tagline}
+                    onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="proj-desc">Card Summary</Label>
+                  <Textarea
+                    id="proj-desc"
+                    rows={2}
+                    placeholder="Short teaser shown on Home and Projects cards..."
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="proj-visual">Fallback Artwork Theme</Label>
+                  <Select
+                    value={formData.visual_type || '__none__'}
+                    onValueChange={(value) =>
+                      setFormData({
+                        ...formData,
+                        visual_type: value === '__none__' ? '' : value,
+                      })
+                    }
+                  >
+                    <SelectTrigger id="proj-visual">
+                      <SelectValue placeholder="Auto / None" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {VISUAL_THEMES.map((theme) => (
+                        <SelectItem key={theme.value} value={theme.value}>
+                          {theme.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-label-sm text-muted-foreground">
+                    Used when no cover image is uploaded.
                   </p>
+                </div>
+              </div>
+            </section>
 
-                  {mediaError && (
-                    <p className="text-body-sm text-destructive">
-                      {mediaError} Tambahkan media lewat tombol di atas.
-                    </p>
-                  )}
+            {/* 2. Case Study Narrative */}
+            <section className="space-y-3.5 rounded-[12px] border border-border bg-sidebar/40 p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-label-section uppercase text-muted-foreground">
+                  2. Case Study Narrative
+                </h3>
+                <span className="text-label-sm text-muted-foreground">
+                  Rendered in order on Case Study page
+                </span>
+              </div>
 
-                  {formData.media.map((m, idx) => (
-                    <div key={idx} className="space-y-2 rounded-[12px] border border-border bg-surface p-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-muted">
-                          {m.media_type === 'video' ? (
-                            <video src={`${m.url}#t=0.001`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
-                          ) : (
-                            <img src={m.url} alt={`media ${idx + 1}`} className="h-full w-full object-cover" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <Badge variant="secondary">
-                            {m.media_type === 'video' ? <Film className="h-3 w-3" strokeWidth={1.5} /> : null}
-                            {m.media_type === 'video' ? 'VIDEO' : 'IMAGE'}-{String(idx + 1).padStart(2, '0')}
-                          </Badge>
-                          <span className="mt-0.5 block truncate text-label-md text-muted-foreground">{m.url}</span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-0.5">
-                          <Button type="button" size="icon" variant="ghost" className="h-7 w-7 rounded-[8px]" onClick={() => moveMedia(idx, -1)} disabled={idx === 0} title="Naikkan urutan" aria-label="Naikkan urutan">
-                            <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          </Button>
-                          <Button type="button" size="icon" variant="ghost" className="h-7 w-7 rounded-[8px]" onClick={() => moveMedia(idx, 1)} disabled={idx === formData.media.length - 1} title="Turunkan urutan" aria-label="Turunkan urutan">
-                            <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          </Button>
-                          <Button type="button" size="icon" variant="ghost" className="h-7 w-7 rounded-[8px] text-destructive hover:text-destructive" onClick={() => removeMedia(idx)} title="Hapus media" aria-label="Hapus media">
-                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <Input placeholder="Caption (ID) — opsional" value={m.caption_id} onChange={(e) => updateMedia(idx, { caption_id: e.target.value })} />
-                        <Input placeholder="Caption (EN) — optional" value={m.caption} onChange={(e) => updateMedia(idx, { caption: e.target.value })} />
-                      </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="proj-overview">Overview</Label>
+                <Textarea
+                  id="proj-overview"
+                  rows={3}
+                  placeholder="Context, product goal, and scope of the engagement..."
+                  value={formData.paragraph1}
+                  onChange={(e) => setFormData({ ...formData, paragraph1: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="proj-problem">The Challenge</Label>
+                <Textarea
+                  id="proj-problem"
+                  rows={3}
+                  placeholder="Key bottlenecks, user pain points, or technical constraints..."
+                  value={formData.problem}
+                  onChange={(e) => setFormData({ ...formData, problem: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="proj-solution">The Approach</Label>
+                <Textarea
+                  id="proj-solution"
+                  rows={3}
+                  placeholder="System design, implementation decisions, and engineering trade-offs..."
+                  value={formData.solution}
+                  onChange={(e) => setFormData({ ...formData, solution: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="proj-impact">The Result</Label>
+                <Textarea
+                  id="proj-impact"
+                  rows={3}
+                  placeholder="Measured outcomes, adoption, speed gains, or business impact..."
+                  value={formData.impact}
+                  onChange={(e) => setFormData({ ...formData, impact: e.target.value })}
+                />
+              </div>
+            </section>
+
+            {/* 3. Key Metrics */}
+            <section className="space-y-3 rounded-[12px] border border-border bg-sidebar/40 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-label-section uppercase text-muted-foreground">
+                    3. Key Metrics
+                  </h3>
+                  <p className="mt-0.5 text-label-sm text-muted-foreground">
+                    Highlight quantifiable outcomes in the Case Study metrics band.
+                  </p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={addMetric}>
+                  <Plus className="mr-1 h-3.5 w-3.5" strokeWidth={1.6} />
+                  Add Metric
+                </Button>
+              </div>
+
+              {formData.metrics.length === 0 ? (
+                <p className="rounded-[10px] border border-dashed border-border bg-card/60 px-3 py-3 text-center text-body-sm text-muted-foreground">
+                  No metrics yet. Click &quot;Add Metric&quot; to add KPI highlights.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {formData.metrics.map((metric, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col gap-2 rounded-[10px] border border-border bg-card p-2.5 sm:flex-row sm:items-center"
+                    >
+                      <Input
+                        placeholder="Value (e.g. 300+)"
+                        value={metric.value}
+                        onChange={(e) => updateMetric(idx, { value: e.target.value })}
+                        className="sm:w-36"
+                      />
+                      <Input
+                        placeholder="Label (e.g. Daily orders)"
+                        value={metric.label}
+                        onChange={(e) => updateMetric(idx, { label: e.target.value })}
+                        className="flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 shrink-0 rounded-[8px] text-destructive hover:text-destructive"
+                        onClick={() => removeMetric(idx)}
+                        aria-label="Remove metric"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </Button>
                     </div>
                   ))}
                 </div>
-              </form>
+              )}
+            </section>
+
+            {/* 4. Cover & Gallery Media */}
+            <section className="space-y-3 rounded-[12px] border border-border bg-sidebar/40 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Images className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                  <h3 className="text-label-section uppercase text-muted-foreground">
+                    4. Cover & Gallery Media
+                  </h3>
+                </div>
+                <span className="text-label-sm text-muted-foreground">
+                  {formData.media.length} {formData.media.length === 1 ? 'item' : 'items'} (optional)
+                </span>
+              </div>
+
+              <label className="block cursor-pointer">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="pointer-events-none w-full bg-card"
+                  disabled={uploadingMedia}
+                  asChild
+                >
+                  <span>
+                    <Upload className="mr-2 h-4 w-4" strokeWidth={1.6} />
+                    {uploadingMedia ? 'Uploading...' : 'Upload Image or Video'}
+                  </span>
+                </Button>
+                <input
+                  type="file"
+                  onChange={handleMediaUpload}
+                  className="hidden"
+                  accept=".jpg,.jpeg,.png,.webp,.gif,.svg,.mp4,.webm,.mov,.mkv,image/*,video/mp4,video/webm,video/quicktime"
+                  disabled={uploadingMedia}
+                />
+              </label>
+
+              <p className="text-label-sm text-muted-foreground">
+                Images convert to WebP automatically (max 5MB). Videos max 50MB. First item is used as the project cover.
+              </p>
+
+              {formData.media.length === 0 && formData.image_url && (
+                <div className="flex items-center gap-3 rounded-[10px] border border-border bg-card p-2.5">
+                  <img
+                    src={formData.image_url}
+                    alt="Current cover"
+                    className="h-12 w-20 rounded-[8px] border border-border object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <Badge variant="active">Cover URL</Badge>
+                    <p className="mt-1 truncate text-label-sm text-muted-foreground">
+                      {formData.image_url}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setFormData((prev) => ({ ...prev, image_url: '' }))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+
+              {formData.media.map((m, idx) => (
+                <div
+                  key={`${m.url}-${idx}`}
+                  className="space-y-2.5 rounded-[10px] border border-border bg-card p-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-muted">
+                      {m.media_type === 'video' ? (
+                        <video
+                          src={`${m.url}#t=0.001`}
+                          preload="metadata"
+                          muted
+                          playsInline
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={m.url}
+                          alt={m.caption || `Media ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {idx === 0 && <Badge variant="active">Cover</Badge>}
+                        <Badge variant="secondary">
+                          {m.media_type === 'video' ? (
+                            <Film className="h-3 w-3" strokeWidth={1.6} />
+                          ) : null}
+                          {m.media_type === 'video' ? 'Video' : 'Image'} #{idx + 1}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-label-sm text-muted-foreground">{m.url}</p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 rounded-[8px]"
+                        onClick={() => moveMedia(idx, -1)}
+                        disabled={idx === 0}
+                        title="Move up"
+                        aria-label="Move media up"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 rounded-[8px]"
+                        onClick={() => moveMedia(idx, 1)}
+                        disabled={idx === formData.media.length - 1}
+                        title="Move down"
+                        aria-label="Move media down"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 rounded-[8px] text-destructive hover:text-destructive"
+                        onClick={() => removeMedia(idx)}
+                        title="Delete media"
+                        aria-label="Delete media"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <Input
+                    placeholder="Caption (optional)"
+                    value={m.caption}
+                    onChange={(e) => updateMedia(idx, { caption: e.target.value })}
+                  />
+                </div>
+              ))}
+            </section>
+
+            {/* 5. Optional Code Snippet */}
+            <section className="space-y-3 rounded-[12px] border border-border bg-sidebar/40 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="proj-include-code"
+                  className="flex cursor-pointer items-center gap-2.5"
+                >
+                  <input
+                    id="proj-include-code"
+                    type="checkbox"
+                    checked={formData.includeCode}
+                    onChange={(e) => setFormData({ ...formData, includeCode: e.target.checked })}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <span className="flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
+                    <Code2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                    Include Code Snippet
+                  </span>
+                </label>
+                <span className="text-label-sm text-muted-foreground">Optional</span>
+              </div>
+
+              {formData.includeCode && (
+                <div className="space-y-3 pt-1">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="proj-code-file">Filename</Label>
+                      <Input
+                        id="proj-code-file"
+                        placeholder="sync_queue.dart"
+                        value={formData.codeFilename}
+                        onChange={(e) =>
+                          setFormData({ ...formData, codeFilename: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="proj-code-lang">Language</Label>
+                      <Input
+                        id="proj-code-lang"
+                        placeholder="dart, typescript, php"
+                        value={formData.codeLanguage}
+                        onChange={(e) =>
+                          setFormData({ ...formData, codeLanguage: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="proj-code-body">Code</Label>
+                    <Textarea
+                      id="proj-code-body"
+                      rows={6}
+                      className="font-mono text-[12.5px]"
+                      placeholder="Paste a concise architecture or implementation snippet..."
+                      value={formData.codeContent}
+                      onChange={(e) => setFormData({ ...formData, codeContent: e.target.value })}
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 6. Optional Testimonial Quote */}
+            <section className="space-y-3 rounded-[12px] border border-border bg-sidebar/40 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="proj-include-quote"
+                  className="flex cursor-pointer items-center gap-2.5"
+                >
+                  <input
+                    id="proj-include-quote"
+                    type="checkbox"
+                    checked={formData.includeQuote}
+                    onChange={(e) => setFormData({ ...formData, includeQuote: e.target.checked })}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <span className="flex items-center gap-1.5 text-[13.5px] font-medium text-foreground">
+                    <Quote className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                    Include Client / Team Quote
+                  </span>
+                </label>
+                <span className="text-label-sm text-muted-foreground">Optional</span>
+              </div>
+
+              {formData.includeQuote && (
+                <div className="space-y-3 pt-1">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="proj-quote-text">Quote Text</Label>
+                    <Textarea
+                      id="proj-quote-text"
+                      rows={3}
+                      placeholder="Direct feedback on delivery speed, quality, or reliability..."
+                      value={formData.quoteText}
+                      onChange={(e) => setFormData({ ...formData, quoteText: e.target.value })}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="proj-quote-author">Author</Label>
+                      <Input
+                        id="proj-quote-author"
+                        placeholder="e.g. Raka Pratama"
+                        value={formData.quoteAuthor}
+                        onChange={(e) =>
+                          setFormData({ ...formData, quoteAuthor: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="proj-quote-role">Role / Company</Label>
+                      <Input
+                        id="proj-quote-role"
+                        placeholder="e.g. Product Lead, Campus Ops"
+                        value={formData.quoteRole}
+                        onChange={(e) => setFormData({ ...formData, quoteRole: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          </form>
         </FormModal>
 
-        <Card>
-            <CardHeader>
-              <CardTitle>Existing Projects</CardTitle>
-              <CardDescription>{projects.length} projects total</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <p className="py-12 text-center text-body-md text-muted-foreground">Loading...</p>
-              ) : projects.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                  <Briefcase className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} />
-                  <p className="text-sm font-medium text-foreground">No projects yet</p>
-                  <p className="text-sm text-muted-foreground">Add your first project case study.</p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {projects.map((p, index) => (
-                    <li key={p.id} className="space-y-3 py-4 transition-colors hover:bg-sidebar">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-headline-sm text-foreground">{p.title}</h3>
-                            {p.title_id && p.title_id !== p.title && <span className="text-label-md text-muted-foreground">({p.title_id})</span>}
-                            {p.year && <Badge variant="secondary">{p.year}</Badge>}
-                            {index < 4 && <Badge variant="outline">On homepage</Badge>}
+        {/* Projects List */}
+        {loading ? (
+          <Card className="rounded-[14px] border border-border bg-card">
+            <CardContent className="py-14 text-center text-body-md text-muted-foreground">
+              Loading projects...
+            </CardContent>
+          </Card>
+        ) : projects.length === 0 ? (
+          <Card className="rounded-[14px] border border-border bg-card">
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-muted text-muted-foreground">
+                <Briefcase className="h-6 w-6" strokeWidth={1.5} />
+              </div>
+              <div>
+                <p className="text-[15px] font-semibold text-foreground">No projects yet</p>
+                <p className="mt-1 text-body-md text-muted-foreground">
+                  Create your first portfolio project and case study.
+                </p>
+              </div>
+              <Button onClick={openCreate} size="sm" className="mt-1">
+                <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.6} />
+                Add Project
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3.5">
+            {projects.map((p, index) => {
+              const cover = getCoverMedia(p)
+              const narrativeCount = getNarrativeCount(p)
+              const metricsCount = Array.isArray(p.metrics) ? p.metrics.length : 0
+              const mediaCount = Array.isArray(p.media) ? p.media.length : 0
+              const hasCode = Boolean(p.code_snippet && p.code_snippet.code?.trim())
+              const hasQuote = Boolean(p.quote && p.quote.text?.trim())
+              const tagList = (p.tags || '')
+                .split(',')
+                .map((t) => t.trim())
+                .filter(Boolean)
+
+              return (
+                <Card
+                  key={p.id}
+                  className="rounded-[14px] border border-border bg-card transition-colors hover:border-border-strong"
+                >
+                  <CardContent className="p-4 sm:p-5">
+                    <div className="flex flex-col gap-4 sm:flex-row">
+                      {/* Cover thumbnail */}
+                      <div className="flex h-28 w-full shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border bg-muted/60 sm:h-24 sm:w-36">
+                        {cover ? (
+                          cover.isVideo ? (
+                            <video
+                              src={`${cover.url}#t=0.001`}
+                              preload="metadata"
+                              muted
+                              playsInline
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={cover.url}
+                              alt={p.title}
+                              className="h-full w-full object-cover"
+                            />
+                          )
+                        ) : (
+                          <div className="flex flex-col items-center justify-center gap-1 px-2 text-center text-muted-foreground">
+                            <Sparkles className="h-4 w-4" strokeWidth={1.5} />
+                            <span className="text-[11px] font-medium">
+                              {p.visual_type || 'Auto Artwork'}
+                            </span>
                           </div>
-                          <p className="text-label-md text-muted-foreground">{p.role || 'Developer'}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button size="icon" variant="ghost" className="h-8 w-8 rounded-[8px]" onClick={() => moveProject(index, -1)} disabled={index === 0} title="Move up" aria-label="Move project up">
-                            <ArrowUp className="h-4 w-4" strokeWidth={1.5} />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-8 w-8 rounded-[8px]" onClick={() => moveProject(index, 1)} disabled={index === projects.length - 1} title="Move down" aria-label="Move project down">
-                            <ArrowDown className="h-4 w-4" strokeWidth={1.5} />
-                          </Button>
-                          {p.link && (
-                            <Button size="icon" variant="ghost" className="h-8 w-8 rounded-[8px]" asChild title="Open Link">
-                              <a href={p.link} target="_blank" rel="noopener noreferrer" aria-label="Open project link">
-                                <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
-                              </a>
-                            </Button>
-                          )}
-                          <Button size="icon" variant="ghost" className="h-8 w-8 rounded-[8px]" onClick={() => handleEdit(p)} title="Edit" aria-label="Edit project">
-                            <Pencil className="h-4 w-4" strokeWidth={1.5} />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-8 w-8 rounded-[8px]" onClick={() => setDeleteId(p.id)} title="Delete" aria-label="Delete project">
-                            <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                          </Button>
-                        </div>
-                      </div>
-                      <p className="text-body-md text-muted-foreground line-clamp-2">{p.description}</p>
-                      {(p.problem || p.solution || p.impact) && (
-                        <div className="grid grid-cols-1 gap-2 border-t border-border pt-2 md:grid-cols-3">
-                          <div className="rounded-[12px] border border-border bg-sidebar p-3">
-                            <span className="mb-1 block text-label-section uppercase text-muted-foreground">Problem</span>
-                            <p className="text-body-sm text-foreground line-clamp-2">{p.problem || p.problem_id || '-'}</p>
-                          </div>
-                          <div className="rounded-[12px] border border-border bg-sidebar p-3">
-                            <span className="mb-1 block text-label-section uppercase text-muted-foreground">Solution</span>
-                            <p className="text-body-sm text-foreground line-clamp-2">{p.solution || p.solution_id || '-'}</p>
-                          </div>
-                          <div className="rounded-[12px] border border-border bg-sidebar p-3">
-                            <span className="mb-1 block text-label-section uppercase text-muted-foreground">Impact</span>
-                            <p className="text-body-sm text-foreground line-clamp-2">{p.impact || p.impact_id || '-'}</p>
-                          </div>
-                        </div>
-                      )}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                        <div className="flex flex-wrap gap-1">
-                          {p.tags?.split(',').map((tag, i) => <Badge key={i} variant="secondary">{tag.trim()}</Badge>)}
-                        </div>
-                        {p.media && p.media.length > 0 && (
-                          <span className="text-label-md text-muted-foreground">
-                            {p.media.length} media bukti
-                          </span>
                         )}
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-        </Card>
 
-        <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
+                      {/* Content */}
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="text-[16px] font-semibold text-foreground">
+                                {p.title}
+                              </h2>
+                              <Badge variant="secondary">{p.category || 'Full-Stack'}</Badge>
+                              {p.year && <Badge variant="outline">{p.year}</Badge>}
+                              {index < 4 && <Badge variant="active">Home Grid</Badge>}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-muted-foreground">
+                              {p.role && <span>{p.role}</span>}
+                              {p.architecture && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Layers className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                  {p.architecture}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Row actions */}
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 rounded-[8px]"
+                              onClick={() => moveProject(index, -1)}
+                              disabled={index === 0 || reordering}
+                              title="Move up"
+                              aria-label="Move project up"
+                            >
+                              <ArrowUp className="h-4 w-4" strokeWidth={1.6} />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 rounded-[8px]"
+                              onClick={() => moveProject(index, 1)}
+                              disabled={index === projects.length - 1 || reordering}
+                              title="Move down"
+                              aria-label="Move project down"
+                            >
+                              <ArrowDown className="h-4 w-4" strokeWidth={1.6} />
+                            </Button>
+                            {p.link && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 rounded-[8px]"
+                                asChild
+                                title="Open URL"
+                              >
+                                <a
+                                  href={p.link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Open project URL"
+                                >
+                                  <ExternalLink className="h-4 w-4" strokeWidth={1.6} />
+                                </a>
+                              </Button>
+                            )}
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 rounded-[8px]"
+                              onClick={() => handleEdit(p)}
+                              title="Edit"
+                              aria-label="Edit project"
+                            >
+                              <Pencil className="h-4 w-4" strokeWidth={1.6} />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 rounded-[8px] text-destructive hover:text-destructive"
+                              onClick={() => setDeleteId(p.id ?? null)}
+                              title="Delete"
+                              aria-label="Delete project"
+                            >
+                              <Trash2 className="h-4 w-4" strokeWidth={1.6} />
+                            </Button>
+                          </div>
+                        </div>
+
+                        {(p.tagline || p.description) && (
+                          <p className="line-clamp-2 text-[13.5px] text-muted-foreground">
+                            {p.tagline || p.description}
+                          </p>
+                        )}
+
+                        {/* Tags + Case Study completion status pills */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex flex-wrap gap-1.5">
+                            {tagList.map((tag, i) => (
+                              <Badge key={`${tag}-${i}`} variant="outline" className="font-normal">
+                                {tag}
+                              </Badge>
+                            ))}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge
+                              variant={
+                                narrativeCount === 4
+                                  ? 'active'
+                                  : narrativeCount > 0
+                                    ? 'pending'
+                                    : 'draft'
+                              }
+                            >
+                              {narrativeCount}/4 Narrative
+                            </Badge>
+                            {metricsCount > 0 && (
+                              <Badge variant="secondary">
+                                {metricsCount} {metricsCount === 1 ? 'Metric' : 'Metrics'}
+                              </Badge>
+                            )}
+                            {hasCode && <Badge variant="secondary">Code</Badge>}
+                            {hasQuote && <Badge variant="secondary">Quote</Badge>}
+                            {mediaCount > 0 && (
+                              <Badge variant="secondary">{mediaCount} Media</Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+
+        <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Project</AlertDialogTitle>
-              <AlertDialogDescription>Are you sure? This action cannot be undone.</AlertDialogDescription>
+              <AlertDialogDescription>
+                Are you sure you want to delete this project and its case study data? This action cannot be undone.
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={handleDelete}>Delete</AlertDialogAction>
+              <AlertDialogAction variant="destructive" onClick={handleDelete}>
+                Delete
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

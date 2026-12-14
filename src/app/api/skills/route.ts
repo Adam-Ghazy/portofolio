@@ -1,19 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate } from '@/lib/translate';
+
+function publicCacheHeaders(request: NextRequest) {
+  return {
+    'Cache-Control':
+      request.cookies.has('admin_token') || request.headers.has('authorization')
+        ? 'private, no-store'
+        : 'public, s-maxage=300, stale-while-revalidate=600',
+    Vary: 'Cookie, Authorization',
+  };
+}
 
 export async function GET(request: NextRequest) {
   const db = getDb();
-  const items = db.prepare('SELECT * FROM skills WHERE is_active = 1 ORDER BY sort_order').all();
-  return NextResponse.json(items, {
-    headers: {
-      'Cache-Control': request.cookies.has('admin_token') || request.headers.has('authorization')
-        ? 'private, no-store'
-        : 'public, s-maxage=300, stale-while-revalidate=600',
-      Vary: 'Cookie, Authorization',
-    },
-  });
+  const includeInactive =
+    request.nextUrl.searchParams.get('all') === '1' && Boolean(requireAuth(request));
+  const items = db
+    .prepare(
+      includeInactive
+        ? 'SELECT * FROM skills ORDER BY sort_order, id'
+        : 'SELECT * FROM skills WHERE is_active = 1 ORDER BY sort_order, id'
+    )
+    .all();
+
+  return NextResponse.json(items, { headers: publicCacheHeaders(request) });
 }
 
 export async function POST(request: NextRequest) {
@@ -22,15 +33,30 @@ export async function POST(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const { title, icon, sort_order } = body;
-  let { description, description_id } = body;
 
-  if (description && !description_id) description_id = await autoTranslate(description, 'en', 'id');
-  if (description_id && !description) description = await autoTranslate(description_id, 'id', 'en');
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!title) {
+    return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+  }
 
-  const result = db.prepare(
-    'INSERT INTO skills (title, description, description_id, icon, sort_order) VALUES (?, ?, ?, ?, ?)'
-  ).run(title || '', description || '', description_id || description || '', icon || '', sort_order || 0);
+  const description = typeof body.description === 'string' ? body.description : '';
+  const descriptionId =
+    typeof body.description_id === 'string' && body.description_id
+      ? body.description_id
+      : description;
+  const icon = typeof body.icon === 'string' ? body.icon : '';
+  const badge = typeof body.badge === 'string' ? body.badge.trim() : '';
+  const showInHero = body.show_in_hero === undefined ? 1 : body.show_in_hero ? 1 : 0;
+  const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : 0;
+  const isActive = body.is_active ?? 1;
+
+  const result = db
+    .prepare(
+      `INSERT INTO skills (title, description, description_id, icon, badge, show_in_hero, sort_order, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(title, description, descriptionId, icon, badge, showInHero, sortOrder, isActive);
+
   return NextResponse.json({ id: result.lastInsertRowid });
 }
 
@@ -40,15 +66,31 @@ export async function PUT(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const { id, title, icon, sort_order, is_active } = body;
-  let { description, description_id } = body;
+  const { id } = body;
+  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
-  if (description && !description_id) description_id = await autoTranslate(description, 'en', 'id');
-  if (description_id && !description) description = await autoTranslate(description_id, 'id', 'en');
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!title) {
+    return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+  }
+
+  const description = typeof body.description === 'string' ? body.description : '';
+  const descriptionId =
+    typeof body.description_id === 'string' && body.description_id
+      ? body.description_id
+      : description;
+  const icon = typeof body.icon === 'string' ? body.icon : '';
+  const badge = typeof body.badge === 'string' ? body.badge.trim() : '';
+  const showInHero = body.show_in_hero === undefined ? 1 : body.show_in_hero ? 1 : 0;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
   db.prepare(
-    'UPDATE skills SET title=?, description=?, description_id=?, icon=?, sort_order=?, is_active=? WHERE id=?'
-  ).run(title || '', description || '', description_id || description || '', icon || '', sort_order, is_active, id);
+    `UPDATE skills
+     SET title=?, description=?, description_id=?, icon=?, badge=?, show_in_hero=?, sort_order=?, is_active=?
+     WHERE id=?`
+  ).run(title, description, descriptionId, icon, badge, showInHero, sortOrder, isActive, id);
+
   return NextResponse.json({ success: true });
 }
 

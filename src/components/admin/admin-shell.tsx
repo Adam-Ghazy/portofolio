@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Inbox, LogOut, Menu, Search, UserRound } from 'lucide-react'
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -32,13 +32,17 @@ import { ThemeToggle } from './ThemeToggle'
 import { CommandPalette } from './command-palette'
 import { AdminSidebarNav, adminPageTitle } from './app-sidebar'
 
+interface ContactRow {
+  is_read?: number | boolean
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const mounted = useMounted()
   const pathname = usePathname() || ''
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const [messageCount, setMessageCount] = useState(0)
+  const [unreadCount, setUnreadCount] = useState(0)
   const title = adminPageTitle(pathname)
 
   useEffect(() => {
@@ -52,15 +56,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('keydown', down)
   }, [])
 
-  // Fetch live inbox count for sidebar + header badge
-  useEffect(() => {
+  const refreshUnread = useCallback(() => {
     fetch('/api/contact')
       .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (Array.isArray(rows)) setMessageCount(rows.length)
+      .then((rows: unknown) => {
+        if (Array.isArray(rows)) {
+          const unread = (rows as ContactRow[]).filter((m) => !m.is_read).length
+          setUnreadCount(unread)
+        }
       })
       .catch(() => {})
-  }, [pathname])
+  }, [])
+
+  // Fetch live unread inbox count on route change and whenever Messages updates
+  useEffect(() => {
+    refreshUnread()
+  }, [pathname, refreshUnread])
+
+  useEffect(() => {
+    window.addEventListener('admin-messages-updated', refreshUnread)
+    return () => window.removeEventListener('admin-messages-updated', refreshUnread)
+  }, [refreshUnread])
 
   const handleLogout = async () => {
     try {
@@ -84,7 +100,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen bg-background text-foreground">
         {/* Desktop fixed sidebar */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar md:block">
-          <AdminSidebarNav pathname={pathname} messageCount={messageCount} />
+          <AdminSidebarNav pathname={pathname} unreadCount={unreadCount} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col md:pl-64">
@@ -107,7 +123,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <SheetTitle className="sr-only">Admin navigation</SheetTitle>
                 <AdminSidebarNav
                   pathname={pathname}
-                  messageCount={messageCount}
+                  unreadCount={unreadCount}
                   onNavigate={() => setMobileOpen(false)}
                 />
               </SheetContent>
@@ -144,7 +160,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="hidden sm:inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-[12.5px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground cursor-pointer"
+                className="hidden h-9 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3.5 text-[12.5px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground sm:inline-flex"
                 aria-label="Quick search (Ctrl+K)"
               >
                 <Search className="h-3.5 w-3.5" strokeWidth={1.6} />
@@ -171,12 +187,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 size="icon"
                 className="relative h-9 w-9"
                 asChild
-                aria-label="Inbox messages"
-                title="Messages Inbox"
+                aria-label={
+                  unreadCount > 0 ? `Inbox messages (${unreadCount} unread)` : 'Inbox messages'
+                }
+                title={
+                  unreadCount > 0 ? `Messages Inbox (${unreadCount} unread)` : 'Messages Inbox'
+                }
               >
                 <Link href="/admin/messages" prefetch={false}>
                   <Inbox className="h-4 w-4" strokeWidth={1.6} />
-                  {messageCount > 0 && (
+                  {unreadCount > 0 && (
                     <span
                       aria-hidden
                       className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#d6ff3f] ring-1 ring-[#0a0a0a]/40"
@@ -191,7 +211,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="rounded-full outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                    className="cursor-pointer rounded-full outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label="Open account menu"
                   >
                     <Avatar className="h-8 w-8">
@@ -215,7 +235,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     <UserRound className="h-4 w-4" strokeWidth={1.5} />
                     Settings
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => window.open('/', '_blank', 'noopener,noreferrer')}>
+                  <DropdownMenuItem
+                    onClick={() => window.open('/', '_blank', 'noopener,noreferrer')}
+                  >
                     <ExternalLink className="h-4 w-4" strokeWidth={1.5} />
                     View Live Site
                   </DropdownMenuItem>
@@ -258,7 +280,7 @@ export function AdminPageHeader({
   return (
     <div className={cn('flex flex-wrap items-end justify-between gap-4 pb-1', className)}>
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-foreground leading-tight">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.03em] text-foreground">
           {title}
         </h1>
         {description && (

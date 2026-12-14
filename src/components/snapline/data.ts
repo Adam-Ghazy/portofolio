@@ -4,15 +4,24 @@ export type SnaplinePage =
   | "case-study"
   | "about"
   | "journal"
+  | "note"
   | "contact"
   | "404";
+
+export interface ProjectMediaItem {
+  id?: number | string;
+  url: string;
+  media_type: "image" | "video" | string;
+  caption?: string;
+  sort_order?: number;
+}
 
 export interface ProjectItem {
   id: string;
   num: string;
   title: string;
   repoName: string;
-  category: "Mobile" | "Full-Stack" | "Frontend" | "Backend / API";
+  category: string;
   year: string;
   stack: string[];
   summary: string;
@@ -22,6 +31,7 @@ export interface ProjectItem {
   tagline: string;
   visualType: "pulsepay" | "trackflow" | "devkit" | "gatekeeper" | "fieldops" | "metricpulse";
   imageUrl?: string;
+  media?: ProjectMediaItem[];
   link?: string;
   overview: string;
   challenge: string;
@@ -42,11 +52,12 @@ export interface ServiceItem {
   title: string;
   description: string;
   timeline: string;
-  tags: string[];
+  tags?: string[];
   visualTheme: "mobile" | "frontend" | "backend" | "performance";
 }
 
 export interface ProcessStep {
+  id?: string;
   num: string;
   phase: string;
   triggerLabel: string;
@@ -58,13 +69,22 @@ export interface ProcessStep {
 
 export interface JournalArticle {
   id: string;
+  slug: string;
   title: string;
-  category: "Mobile" | "Frontend" | "Backend" | "DevOps";
+  category: string;
   date: string;
   readTime: string;
   excerpt: string;
+  content: string;
+  imageUrl?: string;
   featured?: boolean;
   visualTheme: "offline" | "lcp" | "laravel" | "motion" | "migrations";
+}
+
+export interface FaqItem {
+  id?: string;
+  q: string;
+  a: string;
 }
 
 export const DEV_ROLES_CYCLE = [
@@ -72,13 +92,6 @@ export const DEV_ROLES_CYCLE = [
   "Flutter Engineer",
   "Frontend Architect",
   "REST API Builder",
-];
-
-export const PR_REVIEW_COMMENTS = [
-  "LGTM, zero lint warnings",
-  "API p95 down to 42ms!",
-  "Clean Riverpod state tree",
-  "Merge to main & deploy?",
 ];
 
 export const CORE_STACK = [
@@ -460,53 +473,68 @@ export const PROCESS_STEPS: ProcessStep[] = [
 export const JOURNAL_ARTICLES: JournalArticle[] = [
   {
     id: "offline-sync",
+    slug: "offline-sync",
     title: "Designing offline-first sync in Flutter without losing state",
     category: "Mobile",
     date: "Feb 14, 2026",
     readTime: "6 min read",
     excerpt:
       "How an append-only SQLite outbox + idempotency keys eliminates duplicate charges when mobile networks flake out.",
+    content:
+      "Mobile networks drop right in the middle of checkout more often than most teams expect. Treating local storage as the primary write target keeps the UI responsive and prevents lost user actions.\n\nEvery mutating action writes an immutable row into a local SQLite outbox table with a client-generated UUID. A background worker drains pending rows in order and attaches that UUID as an Idempotency-Key header so retries never create duplicate records on the backend.\n\nOnce the API confirms persistence, the row is marked synced and reconciled into the read cache. Even if the device reboots mid-request, state stays deterministic.",
     featured: true,
     visualTheme: "offline",
   },
   {
     id: "nextjs-lcp",
+    slug: "nextjs-lcp",
     title: "Cutting Next.js LCP by 60% with disciplined rendering",
     category: "Frontend",
     date: "Jan 29, 2026",
     readTime: "5 min read",
     excerpt:
       "Keeping client bundles lean, streaming server components thoughtfully, and avoiding hidden hydration waterfalls.",
+    content:
+      "Slow Largest Contentful Paint rarely comes from one dramatic mistake. It usually builds up from shipping heavy client wrappers around static sections, blocking above-the-fold data fetches, and loading unoptimized media.\n\nMoving data fetching into Server Components and isolating interactive islands shrinks the initial JavaScript payload dramatically. Combined with explicit aspect ratios and preloaded hero assets, first paint arrives predictably even on mid-range mobile devices.",
     visualTheme: "lcp",
   },
   {
     id: "laravel-api",
+    slug: "laravel-api",
     title: "Pragmatic Laravel API design: queues, idempotency & clean errors",
     category: "Backend",
     date: "Jan 11, 2026",
     readTime: "7 min read",
     excerpt:
       "Small architectural habits in Laravel that keep APIs predictable for mobile and web clients months after launch.",
+    content:
+      "A great API feels boring to integrate against. Consistent JSON error envelopes, clear HTTP status codes, and typed request validation eliminate guesswork for frontend and mobile engineers.\n\nAny work that talks to a third-party service, such as webhooks, emails, or billing sync, belongs on a Redis queue with explicit timeouts and bounded retries. That keeps request latency flat during traffic spikes.",
     visualTheme: "laravel",
   },
   {
     id: "motion-for-devs",
+    slug: "motion-for-devs",
     title: "Why frontend engineers should care about spring physics & lerp",
     category: "Frontend",
     date: "Dec 19, 2025",
     readTime: "4 min read",
     excerpt:
       "Using requestAnimationFrame, pointer capture, and two intentional cubic-bezier curves to make web apps feel native.",
+    content:
+      "Tactile motion communicates spatial hierarchy without adding visual clutter. When an overlay tracks a pointer using damped linear interpolation or a card settles with a subtle spring overshoot, interfaces feel grounded rather than abrupt.\n\nKeeping animations on compositor-friendly transform and opacity properties guarantees 60fps transitions while honoring prefers-reduced-motion for accessibility.",
     visualTheme: "motion",
   },
   {
     id: "sqlite-wal",
+    slug: "sqlite-wal",
     title: "Zero-downtime schema migrations for lean engineering teams",
     category: "DevOps",
     date: "Nov 28, 2025",
     readTime: "5 min read",
     excerpt:
       "Expand-and-contract patterns that let you evolve production tables safely without locking active users out.",
+    content:
+      "Schema changes break production when application code and database columns shift at different moments during a rolling deploy. The expand-and-contract pattern separates additive changes from destructive cleanup.\n\nFirst add nullable columns and dual-write from the application, then backfill historical rows in small batches, switch reads over, and remove legacy columns in a follow-up release once all traffic has moved.",
     visualTheme: "migrations",
   },
 ];
@@ -568,7 +596,7 @@ export const TOOLKIT_ITEMS = [
   },
 ];
 
-export const FAQ_ITEMS = [
+export const FAQ_ITEMS: FaqItem[] = [
   {
     q: "What stack do you specialize in for production projects?",
     a: "My daily production stack is Flutter & Dart for mobile, Next.js / React / TypeScript for web frontends, and Laravel / Node.js with PostgreSQL or SQLite for REST APIs.",
