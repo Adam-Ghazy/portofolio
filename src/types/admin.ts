@@ -18,11 +18,8 @@ export interface Section {
   id?: number;
   slug: string;
   title: string;
-  title_id?: string;
   subtitle: string;
-  subtitle_id?: string;
   content: string;
-  content_id?: string;
   image_url?: string;
   sort_order: number;
   is_active: number;
@@ -32,7 +29,6 @@ export interface Section {
 export interface ProjectMetric {
   value: string;
   label: string;
-  label_id?: string;
 }
 
 export interface ProjectCodeSnippet {
@@ -53,7 +49,6 @@ export interface ProjectMedia {
   media_type: 'image' | 'video' | string;
   url: string;
   caption?: string;
-  caption_id?: string;
   sort_order?: number;
   is_active?: number;
 }
@@ -61,24 +56,14 @@ export interface ProjectMedia {
 export interface Project {
   id?: number;
   title: string;
-  title_id?: string;
   tagline?: string;
   description: string;
-  description_id?: string;
   category?: string;
   architecture?: string;
   paragraph1?: string;
-  paragraph1_id?: string;
-  paragraph2?: string;
-  paragraph2_id?: string;
   problem?: string;
-  problem_id?: string;
   solution?: string;
-  solution_id?: string;
   impact?: string;
-  impact_id?: string;
-  contributions?: string;
-  contributions_id?: string;
   metrics?: ProjectMetric[];
   code_snippet?: ProjectCodeSnippet | null;
   quote?: ProjectQuote | null;
@@ -86,7 +71,6 @@ export interface Project {
   visual_type?: string;
   year: string;
   role: string;
-  role_id?: string;
   tags: string;
   link?: string;
   media?: ProjectMedia[];
@@ -102,7 +86,6 @@ export interface Service {
   description: string;
   timeline: string;
   visual_theme: string;
-  tags?: string;
   sort_order: number;
   is_active: number;
   created_at?: string;
@@ -152,32 +135,12 @@ export interface FaqItem {
   updated_at?: string;
 }
 
-export interface SystemItem {
-  title: string;
-  title_id?: string;
-  tagline?: string;
-  tagline_id?: string;
-  description: string;
-  description_id?: string;
-  tech?: string;
-}
-
 export interface Experience {
   id?: number;
   company: string;
   position: string;
-  position_id?: string;
-  program?: string;
-  program_id?: string;
-  location: string;
   period: string;
   description: string;
-  description_id?: string;
-  systems?: string;
-  systems_id?: string;
-  technologies: string;
-  collaboration?: string;
-  collaboration_id?: string;
   sort_order: number;
   is_active: number;
   created_at?: string;
@@ -187,26 +150,9 @@ export interface Experience {
 export interface Education {
   id?: number;
   degree: string;
-  degree_id?: string;
   institution: string;
-  location: string;
   period: string;
-  gpa: string;
   description?: string;
-  description_id?: string;
-  sort_order: number;
-  is_active: number;
-}
-
-export interface Certification {
-  id?: number;
-  title: string;
-  title_id?: string;
-  issuer: string;
-  location: string;
-  issue_date: string;
-  credential_info?: string;
-  credential_info_id?: string;
   sort_order: number;
   is_active: number;
 }
@@ -215,8 +161,6 @@ export interface Skill {
   id?: number;
   title: string;
   description: string;
-  description_id?: string;
-  icon: string;
   badge?: string;
   show_in_hero?: number;
   sort_order: number;
@@ -228,7 +172,6 @@ export interface AboutStat {
   id?: number;
   value: string;
   label: string;
-  label_id?: string;
   sort_order: number;
   is_active: number;
 }
@@ -244,23 +187,12 @@ export interface ContactMessage {
 }
 
 export interface Settings {
-  brand_name?: string;
-  site_title: string;
-  site_title_id?: string;
-  site_description: string;
-  site_description_id?: string;
-  hero_meta: string;
-  hero_meta_id?: string;
-  hero_roles?: string;
-  footer_tagline: string;
-  footer_tagline_id?: string;
-  status_left: string;
-  status_right: string;
+  brand_name: string;
+  hero_roles: string;
   email: string;
-  phone: string;
-  linkedin: string;
-  github?: string;
   location: string;
+  github: string;
+  linkedin: string;
   [key: string]: string | undefined;
 }
 
@@ -273,7 +205,6 @@ export type AdminData =
   | FaqItem
   | Experience
   | Education
-  | Certification
   | Skill
   | AboutStat;
 

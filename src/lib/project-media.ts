@@ -6,7 +6,6 @@ export interface ProjectMediaInput {
   media_type?: string;
   url: string;
   caption?: string;
-  caption_id?: string;
   sort_order?: number;
   is_active?: number;
 }
@@ -49,24 +48,19 @@ export async function syncProjectMedia(projectId: number, media?: ProjectMediaIn
 
   const items = media
     .filter((item) => item && typeof item.url === 'string' && item.url.trim() !== '')
-    .map((item, idx) => {
-      const caption = item.caption || '';
-      const caption_id = item.caption_id || caption;
-      return {
-        media_type: item.media_type === 'video' ? 'video' : 'image',
-        url: item.url.trim(),
-        caption,
-        caption_id,
-        sort_order: typeof item.sort_order === 'number' ? item.sort_order : idx,
-        is_active: item.is_active ?? 1,
-      };
-    });
+    .map((item, idx) => ({
+      media_type: item.media_type === 'video' ? 'video' : 'image',
+      url: item.url.trim(),
+      caption: item.caption || '',
+      sort_order: typeof item.sort_order === 'number' ? item.sort_order : idx,
+      is_active: item.is_active ?? 1,
+    }));
 
   const db = getDb();
   const del = db.prepare('DELETE FROM project_media WHERE project_id = ?');
   const ins = db.prepare(
-    `INSERT INTO project_media (project_id, media_type, url, caption, caption_id, sort_order, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO project_media (project_id, media_type, url, caption, sort_order, is_active)
+     VALUES (?, ?, ?, ?, ?, ?)`
   );
 
   db.transaction(() => {
@@ -77,7 +71,6 @@ export async function syncProjectMedia(projectId: number, media?: ProjectMediaIn
         item.media_type,
         item.url,
         item.caption,
-        item.caption_id,
         item.sort_order,
         item.is_active
       );
