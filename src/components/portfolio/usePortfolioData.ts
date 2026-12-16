@@ -297,9 +297,7 @@ function mapDbProjects(rawProjects: Record<string, unknown>[]): ProjectItem[] {
     const tagline = sanitizePunctuation(asTrimmedString(p.tagline)) || desc;
     const overview = sanitizePunctuation(asTrimmedString(p.paragraph1)) || desc;
     const challenge = sanitizePunctuation(asTrimmedString(p.problem));
-    const approach =
-      sanitizePunctuation(asTrimmedString(p.solution)) ||
-      sanitizePunctuation(asTrimmedString(p.paragraph2));
+    const approach = sanitizePunctuation(asTrimmedString(p.solution));
     const result = sanitizePunctuation(asTrimmedString(p.impact));
 
     const architecture =
