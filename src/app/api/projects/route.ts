@@ -34,7 +34,6 @@ function parseMetrics(raw: unknown): ProjectMetric[] {
       .map((m) => ({
         value: String(m.value),
         label: typeof m.label === 'string' ? m.label : '',
-        ...(typeof m.label_id === 'string' ? { label_id: m.label_id } : {}),
       }));
   } catch {
     return [];
@@ -78,9 +77,6 @@ function serializeMetrics(input: unknown): string {
       .map((m) => ({
         value: typeof m.value === 'string' ? m.value.trim() : '',
         label: typeof m.label === 'string' ? m.label.trim() : '',
-        ...(typeof m.label_id === 'string' && m.label_id.trim()
-          ? { label_id: m.label_id.trim() }
-          : {}),
       }))
       .filter((m) => m.value !== '' || m.label !== '');
     return JSON.stringify(clean);
@@ -88,7 +84,7 @@ function serializeMetrics(input: unknown): string {
   if (typeof input === 'string' && input.trim() !== '') {
     try {
       const parsed = JSON.parse(input);
-      if (Array.isArray(parsed)) return JSON.stringify(parsed);
+      if (Array.isArray(parsed)) return serializeMetrics(parsed);
     } catch {
       // fall through
     }
@@ -187,26 +183,15 @@ export async function POST(request: NextRequest) {
   const mediaError = validateProjectMedia(body.media, false);
   if (mediaError) return NextResponse.json({ error: mediaError }, { status: 400 });
 
-  const titleId = typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
   const tagline = typeof body.tagline === 'string' ? body.tagline.trim() : '';
   const description = typeof body.description === 'string' ? body.description : '';
-  const descriptionId = typeof body.description_id === 'string' && body.description_id ? body.description_id : description;
   const category = typeof body.category === 'string' && body.category.trim() ? body.category.trim() : 'Full-Stack';
   const architecture = typeof body.architecture === 'string' ? body.architecture.trim() : '';
   const paragraph1 = typeof body.paragraph1 === 'string' ? body.paragraph1 : '';
-  const paragraph1Id = typeof body.paragraph1_id === 'string' && body.paragraph1_id ? body.paragraph1_id : paragraph1;
-  const paragraph2 = typeof body.paragraph2 === 'string' ? body.paragraph2 : '';
-  const paragraph2Id = typeof body.paragraph2_id === 'string' && body.paragraph2_id ? body.paragraph2_id : paragraph2;
   const problem = typeof body.problem === 'string' ? body.problem : '';
-  const problemId = typeof body.problem_id === 'string' && body.problem_id ? body.problem_id : problem;
   const solution = typeof body.solution === 'string' ? body.solution : '';
-  const solutionId = typeof body.solution_id === 'string' && body.solution_id ? body.solution_id : solution;
   const impact = typeof body.impact === 'string' ? body.impact : '';
-  const impactId = typeof body.impact_id === 'string' && body.impact_id ? body.impact_id : impact;
-  const contributions = typeof body.contributions === 'string' ? body.contributions : '';
-  const contributionsId = typeof body.contributions_id === 'string' && body.contributions_id ? body.contributions_id : contributions;
   const role = typeof body.role === 'string' ? body.role : '';
-  const roleId = typeof body.role_id === 'string' && body.role_id ? body.role_id : role;
   const year = typeof body.year === 'string' ? body.year : '';
   const tags = typeof body.tags === 'string' ? body.tags : (typeof body.technologies === 'string' ? body.technologies : '');
   const link = typeof body.link === 'string' ? body.link : (typeof body.project_url === 'string' ? body.project_url : '');
@@ -216,37 +201,27 @@ export async function POST(request: NextRequest) {
   const codeSnippetJson = serializeCodeSnippet(body.code_snippet);
   const quoteJson = serializeQuote(body.quote);
   const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : 0;
-  const isActive = body.is_active ?? 1;
+  const isActive =
+    typeof body.is_active === 'boolean' ? (body.is_active ? 1 : 0) : (body.is_active ?? 1);
 
   const result = db.prepare(
     `INSERT INTO projects (
-      title, title_id, tagline, description, description_id,
-      category, architecture, paragraph1, paragraph1_id, paragraph2, paragraph2_id,
-      problem, problem_id, solution, solution_id,
-      impact, impact_id, contributions, contributions_id,
+      title, tagline, description,
+      category, architecture, paragraph1,
+      problem, solution, impact,
       metrics, code_snippet, quote, image_url, visual_type,
-      year, role, role_id, tags, link, sort_order, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      year, role, tags, link, sort_order, is_active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     title,
-    titleId,
     tagline,
     description,
-    descriptionId,
     category,
     architecture,
     paragraph1,
-    paragraph1Id,
-    paragraph2,
-    paragraph2Id,
     problem,
-    problemId,
     solution,
-    solutionId,
     impact,
-    impactId,
-    contributions,
-    contributionsId,
     metricsJson,
     codeSnippetJson,
     quoteJson,
@@ -254,7 +229,6 @@ export async function POST(request: NextRequest) {
     visualType,
     year,
     role,
-    roleId,
     tags,
     link,
     sortOrder,
@@ -291,10 +265,9 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: 'Project not found' }, { status: 404 });
   }
 
-  const titleId = typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
-  const tagline = body.tagline !== undefined ? String(body.tagline ?? '') : String(existing.tagline ?? '');
+  const tagline =
+    body.tagline !== undefined ? String(body.tagline ?? '').trim() : String(existing.tagline ?? '');
   const description = body.description !== undefined ? String(body.description ?? '') : String(existing.description ?? '');
-  const descriptionId = body.description_id !== undefined ? String(body.description_id || description) : description;
   const category =
     body.category !== undefined
       ? String(body.category || 'Full-Stack').trim()
@@ -302,21 +275,10 @@ export async function PUT(request: NextRequest) {
   const architecture =
     body.architecture !== undefined ? String(body.architecture ?? '').trim() : String(existing.architecture ?? '');
   const paragraph1 = body.paragraph1 !== undefined ? String(body.paragraph1 ?? '') : String(existing.paragraph1 ?? '');
-  const paragraph1Id = body.paragraph1_id !== undefined ? String(body.paragraph1_id || paragraph1) : paragraph1;
-  const paragraph2 = body.paragraph2 !== undefined ? String(body.paragraph2 ?? '') : String(existing.paragraph2 ?? '');
-  const paragraph2Id = body.paragraph2_id !== undefined ? String(body.paragraph2_id || paragraph2) : paragraph2;
   const problem = body.problem !== undefined ? String(body.problem ?? '') : String(existing.problem ?? '');
-  const problemId = body.problem_id !== undefined ? String(body.problem_id || problem) : problem;
   const solution = body.solution !== undefined ? String(body.solution ?? '') : String(existing.solution ?? '');
-  const solutionId = body.solution_id !== undefined ? String(body.solution_id || solution) : solution;
   const impact = body.impact !== undefined ? String(body.impact ?? '') : String(existing.impact ?? '');
-  const impactId = body.impact_id !== undefined ? String(body.impact_id || impact) : impact;
-  const contributions =
-    body.contributions !== undefined ? String(body.contributions ?? '') : String(existing.contributions ?? '');
-  const contributionsId =
-    body.contributions_id !== undefined ? String(body.contributions_id || contributions) : contributions;
   const role = body.role !== undefined ? String(body.role ?? '') : String(existing.role ?? '');
-  const roleId = body.role_id !== undefined ? String(body.role_id || role) : role;
   const year = body.year !== undefined ? String(body.year ?? '') : String(existing.year ?? '');
   const tags =
     body.tags !== undefined
@@ -345,38 +307,34 @@ export async function PUT(request: NextRequest) {
   const quoteJson =
     body.quote !== undefined ? serializeQuote(body.quote) : String(existing.quote ?? '');
   const sortOrder = body.sort_order ?? existing.sort_order ?? 0;
-  const isActive = body.is_active ?? existing.is_active ?? 1;
+  const isActive =
+    body.is_active !== undefined
+      ? typeof body.is_active === 'boolean'
+        ? body.is_active
+          ? 1
+          : 0
+        : body.is_active
+      : (existing.is_active ?? 1);
 
   db.prepare(
     `UPDATE projects
-     SET title=?, title_id=?, tagline=?, description=?, description_id=?,
-         category=?, architecture=?, paragraph1=?, paragraph1_id=?, paragraph2=?, paragraph2_id=?,
-         problem=?, problem_id=?, solution=?, solution_id=?,
-         impact=?, impact_id=?, contributions=?, contributions_id=?,
+     SET title=?, tagline=?, description=?,
+         category=?, architecture=?, paragraph1=?,
+         problem=?, solution=?, impact=?,
          metrics=?, code_snippet=?, quote=?, image_url=?, visual_type=?,
-         year=?, role=?, role_id=?, tags=?, link=?, sort_order=?, is_active=?,
+         year=?, role=?, tags=?, link=?, sort_order=?, is_active=?,
          updated_at=CURRENT_TIMESTAMP
      WHERE id=?`
   ).run(
     title,
-    titleId,
     tagline,
     description,
-    descriptionId,
     category,
     architecture,
     paragraph1,
-    paragraph1Id,
-    paragraph2,
-    paragraph2Id,
     problem,
-    problemId,
     solution,
-    solutionId,
     impact,
-    impactId,
-    contributions,
-    contributionsId,
     metricsJson,
     codeSnippetJson,
     quoteJson,
@@ -384,7 +342,6 @@ export async function PUT(request: NextRequest) {
     visualType,
     year,
     role,
-    roleId,
     tags,
     link,
     sortOrder,

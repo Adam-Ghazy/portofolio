@@ -24,7 +24,6 @@ function parseMetrics(raw: unknown): ProjectMetric[] {
       .map((m) => ({
         value: String(m.value),
         label: typeof m.label === 'string' ? m.label : '',
-        ...(typeof m.label_id === 'string' ? { label_id: m.label_id } : {}),
       }));
   } catch {
     return [];
@@ -68,9 +67,6 @@ function serializeMetrics(input: unknown): string {
       .map((m) => ({
         value: typeof m.value === 'string' ? m.value.trim() : '',
         label: typeof m.label === 'string' ? m.label.trim() : '',
-        ...(typeof m.label_id === 'string' && m.label_id.trim()
-          ? { label_id: m.label_id.trim() }
-          : {}),
       }))
       .filter((m) => m.value !== '' || m.label !== '');
     return JSON.stringify(clean);
@@ -78,7 +74,7 @@ function serializeMetrics(input: unknown): string {
   if (typeof input === 'string' && input.trim() !== '') {
     try {
       const parsed = JSON.parse(input);
-      if (Array.isArray(parsed)) return JSON.stringify(parsed);
+      if (Array.isArray(parsed)) return serializeMetrics(parsed);
     } catch {
       // fall through
     }
@@ -197,10 +193,9 @@ export async function PUT(
     return NextResponse.json({ error: 'Project not found' }, { status: 404 });
   }
 
-  const titleId = typeof body.title_id === 'string' && body.title_id.trim() ? body.title_id.trim() : title;
-  const tagline = body.tagline !== undefined ? String(body.tagline ?? '') : String(existing.tagline ?? '');
+  const tagline =
+    body.tagline !== undefined ? String(body.tagline ?? '').trim() : String(existing.tagline ?? '');
   const description = body.description !== undefined ? String(body.description ?? '') : String(existing.description ?? '');
-  const descriptionId = body.description_id !== undefined ? String(body.description_id || description) : description;
   const category =
     body.category !== undefined
       ? String(body.category || 'Full-Stack').trim()
@@ -208,21 +203,10 @@ export async function PUT(
   const architecture =
     body.architecture !== undefined ? String(body.architecture ?? '').trim() : String(existing.architecture ?? '');
   const paragraph1 = body.paragraph1 !== undefined ? String(body.paragraph1 ?? '') : String(existing.paragraph1 ?? '');
-  const paragraph1Id = body.paragraph1_id !== undefined ? String(body.paragraph1_id || paragraph1) : paragraph1;
-  const paragraph2 = body.paragraph2 !== undefined ? String(body.paragraph2 ?? '') : String(existing.paragraph2 ?? '');
-  const paragraph2Id = body.paragraph2_id !== undefined ? String(body.paragraph2_id || paragraph2) : paragraph2;
   const problem = body.problem !== undefined ? String(body.problem ?? '') : String(existing.problem ?? '');
-  const problemId = body.problem_id !== undefined ? String(body.problem_id || problem) : problem;
   const solution = body.solution !== undefined ? String(body.solution ?? '') : String(existing.solution ?? '');
-  const solutionId = body.solution_id !== undefined ? String(body.solution_id || solution) : solution;
   const impact = body.impact !== undefined ? String(body.impact ?? '') : String(existing.impact ?? '');
-  const impactId = body.impact_id !== undefined ? String(body.impact_id || impact) : impact;
-  const contributions =
-    body.contributions !== undefined ? String(body.contributions ?? '') : String(existing.contributions ?? '');
-  const contributionsId =
-    body.contributions_id !== undefined ? String(body.contributions_id || contributions) : contributions;
   const role = body.role !== undefined ? String(body.role ?? '') : String(existing.role ?? '');
-  const roleId = body.role_id !== undefined ? String(body.role_id || role) : role;
   const year = body.year !== undefined ? String(body.year ?? '') : String(existing.year ?? '');
   const tags =
     body.tags !== undefined
@@ -251,38 +235,34 @@ export async function PUT(
   const quoteJson =
     body.quote !== undefined ? serializeQuote(body.quote) : String(existing.quote ?? '');
   const sortOrder = body.sort_order ?? existing.sort_order ?? 0;
-  const isActive = body.is_active ?? existing.is_active ?? 1;
+  const isActive =
+    body.is_active !== undefined
+      ? typeof body.is_active === 'boolean'
+        ? body.is_active
+          ? 1
+          : 0
+        : body.is_active
+      : (existing.is_active ?? 1);
 
   db.prepare(
     `UPDATE projects
-     SET title=?, title_id=?, tagline=?, description=?, description_id=?,
-         category=?, architecture=?, paragraph1=?, paragraph1_id=?, paragraph2=?, paragraph2_id=?,
-         problem=?, problem_id=?, solution=?, solution_id=?,
-         impact=?, impact_id=?, contributions=?, contributions_id=?,
+     SET title=?, tagline=?, description=?,
+         category=?, architecture=?, paragraph1=?,
+         problem=?, solution=?, impact=?,
          metrics=?, code_snippet=?, quote=?, image_url=?, visual_type=?,
-         year=?, role=?, role_id=?, tags=?, link=?, sort_order=?, is_active=?,
+         year=?, role=?, tags=?, link=?, sort_order=?, is_active=?,
          updated_at=CURRENT_TIMESTAMP
      WHERE id=?`
   ).run(
     title,
-    titleId,
     tagline,
     description,
-    descriptionId,
     category,
     architecture,
     paragraph1,
-    paragraph1Id,
-    paragraph2,
-    paragraph2Id,
     problem,
-    problemId,
     solution,
-    solutionId,
     impact,
-    impactId,
-    contributions,
-    contributionsId,
     metricsJson,
     codeSnippetJson,
     quoteJson,
@@ -290,7 +270,6 @@ export async function PUT(
     visualType,
     year,
     role,
-    roleId,
     tags,
     link,
     sortOrder,
