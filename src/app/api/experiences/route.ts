@@ -1,19 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-import { autoTranslate, autoTranslateSystemsJson } from '@/lib/translate';
+
+function publicCacheHeaders(request: NextRequest) {
+  return {
+    'Cache-Control':
+      request.cookies.has('admin_token') || request.headers.has('authorization')
+        ? 'private, no-store'
+        : 'public, s-maxage=300, stale-while-revalidate=600',
+    Vary: 'Cookie, Authorization',
+  };
+}
 
 export async function GET(request: NextRequest) {
   const db = getDb();
-  const experiences = db.prepare('SELECT * FROM experiences WHERE is_active = 1 ORDER BY sort_order').all();
-  return NextResponse.json(experiences, {
-    headers: {
-      'Cache-Control': request.cookies.has('admin_token') || request.headers.has('authorization')
-        ? 'private, no-store'
-        : 'public, s-maxage=300, stale-while-revalidate=600',
-      Vary: 'Cookie, Authorization',
-    },
-  });
+  const includeInactive =
+    request.nextUrl.searchParams.get('all') === '1' && Boolean(requireAuth(request));
+  const experiences = db
+    .prepare(
+      includeInactive
+        ? 'SELECT * FROM experiences ORDER BY sort_order, id'
+        : 'SELECT * FROM experiences WHERE is_active = 1 ORDER BY sort_order, id'
+    )
+    .all();
+
+  return NextResponse.json(experiences, { headers: publicCacheHeaders(request) });
 }
 
 export async function POST(request: NextRequest) {
@@ -22,65 +33,70 @@ export async function POST(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const {
-    company,
-    location,
-    period,
-    systems,
-    systems_id,
-    technologies,
-    collaboration,
-    collaboration_id,
-    sort_order,
-  } = body;
-  let {
-    position,
-    position_id,
-    program,
-    program_id,
-    description,
-    description_id,
-} = body;
 
-  // Auto-translate if one language is provided and the other is empty
-  if (position && !position_id) position_id = await autoTranslate(position, 'en', 'id');
-  if (position_id && !position) position = await autoTranslate(position_id, 'id', 'en');
-
-  if (description && !description_id) description_id = await autoTranslate(description, 'en', 'id');
-  if (description_id && !description) description = await autoTranslate(description_id, 'id', 'en');
-
-  if (program && !program_id) program_id = await autoTranslate(program, 'en', 'id');
-  if (program_id && !program) program = await autoTranslate(program_id, 'id', 'en');
-
-  const systemsStr = typeof systems === 'string' ? systems : JSON.stringify(systems || []);
-  let systemsIdStr = typeof systems_id === 'string' ? systems_id : JSON.stringify(systems_id || []);
-  if (systemsStr && (!systemsIdStr || systemsIdStr === '[]')) {
-    systemsIdStr = await autoTranslateSystemsJson(systemsStr, 'en', 'id');
+  const company = typeof body.company === 'string' ? body.company.trim() : '';
+  const position = typeof body.position === 'string' ? body.position.trim() : '';
+  if (!company || !position) {
+    return NextResponse.json({ error: 'Company and position are required' }, { status: 400 });
   }
 
-  const result = db.prepare(
-    `INSERT INTO experiences (
-      company, position, position_id, program, program_id, location, period,
-      description, description_id, systems, systems_id, technologies,
-      collaboration, collaboration_id, sort_order
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    company,
-    position || '',
-    position_id || position || '',
-    program || '',
-    program_id || program || '',
-    location || '',
-    period || '',
-    description || '',
-    description_id || description || '',
-    systemsStr,
-    systemsIdStr,
-    technologies || '',
-    collaboration || '',
-    collaboration_id || collaboration || '',
-    sort_order || 0
-  );
+  const positionId =
+    typeof body.position_id === 'string' && body.position_id.trim()
+      ? body.position_id.trim()
+      : position;
+  const program = typeof body.program === 'string' ? body.program : '';
+  const programId =
+    typeof body.program_id === 'string' && body.program_id ? body.program_id : program;
+  const location = typeof body.location === 'string' ? body.location : '';
+  const period = typeof body.period === 'string' ? body.period : '';
+  const description = typeof body.description === 'string' ? body.description : '';
+  const descriptionId =
+    typeof body.description_id === 'string' && body.description_id
+      ? body.description_id
+      : description;
+  const systemsStr =
+    typeof body.systems === 'string' ? body.systems : JSON.stringify(body.systems || []);
+  const systemsIdStr =
+    typeof body.systems_id === 'string' && body.systems_id.trim()
+      ? body.systems_id
+      : Array.isArray(body.systems_id) && body.systems_id.length > 0
+        ? JSON.stringify(body.systems_id)
+        : systemsStr;
+  const technologies = typeof body.technologies === 'string' ? body.technologies : '';
+  const collaboration = typeof body.collaboration === 'string' ? body.collaboration : '';
+  const collaborationId =
+    typeof body.collaboration_id === 'string' && body.collaboration_id
+      ? body.collaboration_id
+      : collaboration;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
+
+  const result = db
+    .prepare(
+      `INSERT INTO experiences (
+        company, position, position_id, program, program_id, location, period,
+        description, description_id, systems, systems_id, technologies,
+        collaboration, collaboration_id, sort_order, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      company,
+      position,
+      positionId,
+      program,
+      programId,
+      location,
+      period,
+      description,
+      descriptionId,
+      systemsStr,
+      systemsIdStr,
+      technologies,
+      collaboration,
+      collaborationId,
+      sortOrder,
+      isActive
+    );
 
   return NextResponse.json({ id: result.lastInsertRowid });
 }
@@ -91,42 +107,45 @@ export async function PUT(request: NextRequest) {
 
   const db = getDb();
   const body = await request.json();
-  const {
-    id,
-    company,
-    location,
-    period,
-    systems,
-    systems_id,
-    technologies,
-    collaboration,
-    collaboration_id,
-    sort_order,
-    is_active,
-  } = body;
-  let {
-    position,
-    position_id,
-    program,
-    program_id,
-    description,
-    description_id,
-} = body;
+  const { id } = body;
+  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
-  if (position && !position_id) position_id = await autoTranslate(position, 'en', 'id');
-  if (position_id && !position) position = await autoTranslate(position_id, 'id', 'en');
-
-  if (description && !description_id) description_id = await autoTranslate(description, 'en', 'id');
-  if (description_id && !description) description = await autoTranslate(description_id, 'id', 'en');
-
-  if (program && !program_id) program_id = await autoTranslate(program, 'en', 'id');
-  if (program_id && !program) program = await autoTranslate(program_id, 'id', 'en');
-
-  const systemsStr = typeof systems === 'string' ? systems : JSON.stringify(systems || []);
-  let systemsIdStr = typeof systems_id === 'string' ? systems_id : JSON.stringify(systems_id || []);
-  if (systemsStr && (!systemsIdStr || systemsIdStr === '[]')) {
-    systemsIdStr = await autoTranslateSystemsJson(systemsStr, 'en', 'id');
+  const company = typeof body.company === 'string' ? body.company.trim() : '';
+  const position = typeof body.position === 'string' ? body.position.trim() : '';
+  if (!company || !position) {
+    return NextResponse.json({ error: 'Company and position are required' }, { status: 400 });
   }
+
+  const positionId =
+    typeof body.position_id === 'string' && body.position_id.trim()
+      ? body.position_id.trim()
+      : position;
+  const program = typeof body.program === 'string' ? body.program : '';
+  const programId =
+    typeof body.program_id === 'string' && body.program_id ? body.program_id : program;
+  const location = typeof body.location === 'string' ? body.location : '';
+  const period = typeof body.period === 'string' ? body.period : '';
+  const description = typeof body.description === 'string' ? body.description : '';
+  const descriptionId =
+    typeof body.description_id === 'string' && body.description_id
+      ? body.description_id
+      : description;
+  const systemsStr =
+    typeof body.systems === 'string' ? body.systems : JSON.stringify(body.systems || []);
+  const systemsIdStr =
+    typeof body.systems_id === 'string' && body.systems_id.trim()
+      ? body.systems_id
+      : Array.isArray(body.systems_id) && body.systems_id.length > 0
+        ? JSON.stringify(body.systems_id)
+        : systemsStr;
+  const technologies = typeof body.technologies === 'string' ? body.technologies : '';
+  const collaboration = typeof body.collaboration === 'string' ? body.collaboration : '';
+  const collaborationId =
+    typeof body.collaboration_id === 'string' && body.collaboration_id
+      ? body.collaboration_id
+      : collaboration;
+  const sortOrder = body.sort_order ?? 0;
+  const isActive = body.is_active ?? 1;
 
   db.prepare(
     `UPDATE experiences
@@ -136,21 +155,21 @@ export async function PUT(request: NextRequest) {
      WHERE id=?`
   ).run(
     company,
-    position || '',
-    position_id || position || '',
-    program || '',
-    program_id || program || '',
-    location || '',
-    period || '',
-    description || '',
-    description_id || description || '',
+    position,
+    positionId,
+    program,
+    programId,
+    location,
+    period,
+    description,
+    descriptionId,
     systemsStr,
     systemsIdStr,
-    technologies || '',
-    collaboration || '',
-    collaboration_id || collaboration || '',
-    sort_order || 0,
-    is_active ?? 1,
+    technologies,
+    collaboration,
+    collaborationId,
+    sortOrder,
+    isActive,
     id
   );
 

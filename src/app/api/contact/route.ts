@@ -153,6 +153,56 @@ export async function GET(request: NextRequest) {
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const db = getDb();
-  const messages = db.prepare('SELECT * FROM messages ORDER BY created_at DESC').all();
+  const messages = db
+    .prepare(
+      'SELECT id, name, email, subject, message, COALESCE(is_read, 0) as is_read, created_at FROM messages ORDER BY created_at DESC'
+    )
+    .all();
   return NextResponse.json(messages);
+}
+
+export async function PATCH(request: NextRequest) {
+  const auth = requireAuth(request);
+  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const db = getDb();
+  if (body.markAllRead === true) {
+    db.prepare('UPDATE messages SET is_read = 1').run();
+    return NextResponse.json({ success: true });
+  }
+
+  const id = Number(body.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ error: 'Valid message id or markAllRead is required' }, { status: 400 });
+  }
+
+  const isRead = body.is_read ? 1 : 0;
+  db.prepare('UPDATE messages SET is_read = ? WHERE id = ?').run(isRead, id);
+  return NextResponse.json({ success: true, id, is_read: isRead });
+}
+
+export async function DELETE(request: NextRequest) {
+  const auth = requireAuth(request);
+  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get('id');
+  if (!id || !/^\d+$/.test(id)) {
+    return NextResponse.json({ error: 'Valid message id is required' }, { status: 400 });
+  }
+
+  const db = getDb();
+  db.prepare('DELETE FROM messages WHERE id = ?').run(Number(id));
+  return NextResponse.json({ success: true });
 }

@@ -3,157 +3,346 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
+  ArrowUpRight,
   BarChart3,
+  BookOpen,
   Briefcase,
-  Building2,
-  FileText,
-  GraduationCap,
-  TrendingUp,
-  Wrench,
+  CheckCircle2,
+  Cpu,
+  FolderKanban,
+  Layers,
+  Mail,
+  Settings,
+  Workflow,
+  type LucideIcon,
 } from 'lucide-react'
 
 import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface DashboardStats {
   sections: number
-  experiences: number
   projects: number
-  skills: number
-  stats: number
+  services: number
+  process: number
+  notes: number
+  faqs: number
+  experiences: number
   education: number
-  certifications: number
+  skills: number
+  heroSkills: number
+  stats: number
+  totalMessages: number
+  unreadMessages: number
+}
+
+interface KpiCard {
+  title: string
+  description: string
+  value: number
+  icon: LucideIcon
+  href: string
+  highlight?: boolean
+}
+
+const initialStats: DashboardStats = {
+  sections: 0,
+  projects: 0,
+  services: 0,
+  process: 0,
+  notes: 0,
+  faqs: 0,
+  experiences: 0,
+  education: 0,
+  skills: 0,
+  heroSkills: 0,
+  stats: 0,
+  totalMessages: 0,
+  unreadMessages: 0,
 }
 
 export default function AdminDashboard() {
-  const [stats, setStats] = useState<DashboardStats>({
-    sections: 0,
-    experiences: 0,
-    projects: 0,
-    skills: 0,
-    stats: 0,
-    education: 0,
-    certifications: 0,
-  })
+  const [stats, setStats] = useState<DashboardStats>(initialStats)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let active = true
+
+    const fetchArr = async (url: string): Promise<Record<string, unknown>[]> => {
+      try {
+        const res = await fetch(url)
+        if (!res.ok) return []
+        const data: unknown = await res.json()
+        return Array.isArray(data) ? (data as Record<string, unknown>[]) : []
+      } catch {
+        return []
+      }
+    }
+
     Promise.all([
-      fetch('/api/sections').then(r => r.json()),
-      fetch('/api/experiences').then(r => r.json()),
-      fetch('/api/projects').then(r => r.json()),
-      fetch('/api/skills').then(r => r.json()),
-      fetch('/api/about-stats').then(r => r.json()),
-      fetch('/api/education').then(r => r.json()),
-      fetch('/api/certifications').then(r => r.json()),
+      fetchArr('/api/sections'),
+      fetchArr('/api/projects'),
+      fetchArr('/api/services'),
+      fetchArr('/api/process'),
+      fetchArr('/api/notes'),
+      fetchArr('/api/faqs'),
+      fetchArr('/api/experiences'),
+      fetchArr('/api/education'),
+      fetchArr('/api/skills'),
+      fetchArr('/api/about-stats'),
+      fetchArr('/api/contact'),
     ])
-      .then(([sections, experiences, projects, skills, statsData, eduData, certData]) => {
-        setStats({
-          sections: Array.isArray(sections) ? sections.length : 0,
-          experiences: Array.isArray(experiences) ? experiences.length : 0,
-          projects: Array.isArray(projects) ? projects.length : 0,
-          skills: Array.isArray(skills) ? skills.length : 0,
-          stats: Array.isArray(statsData) ? statsData.length : 0,
-          education: Array.isArray(eduData) ? eduData.length : 0,
-          certifications: Array.isArray(certData) ? certData.length : 0,
-        })
+      .then(
+        ([
+          sections,
+          projects,
+          services,
+          processSteps,
+          notes,
+          faqs,
+          experiences,
+          education,
+          skills,
+          aboutStats,
+          messages,
+        ]) => {
+          if (!active) return
+          const heroSkills = skills.filter((s) => Boolean(s.show_in_hero)).length
+          const unreadMessages = messages.filter((m) => !m.is_read).length
+          setStats({
+            sections: sections.length,
+            projects: projects.length,
+            services: services.length,
+            process: processSteps.length,
+            notes: notes.length,
+            faqs: faqs.length,
+            experiences: experiences.length,
+            education: education.length,
+            skills: skills.length,
+            heroSkills,
+            stats: aboutStats.length,
+            totalMessages: messages.length,
+            unreadMessages,
+          })
+        }
+      )
+      .finally(() => {
+        if (active) setLoading(false)
       })
-      .catch(console.error)
-      .finally(() => setLoading(false))
+
+    return () => {
+      active = false
+    }
   }, [])
 
-  // KPI summaries sit above the records they summarise.
-  const cards = [
-    { title: 'Sections', description: 'Content sections', value: stats.sections, icon: FileText, href: '/admin/sections' },
-    { title: 'Experience', description: 'Work & internship history', value: stats.experiences, icon: Building2, href: '/admin/experiences' },
-    { title: 'Projects', description: 'Portfolio projects', value: stats.projects, icon: Briefcase, href: '/admin/my-projects' },
-    { title: 'Education & Certs', description: `${stats.education} degrees · ${stats.certifications} ${stats.certifications === 1 ? 'certification' : 'certifications'}`, value: stats.education + stats.certifications, icon: GraduationCap, href: '/admin/education' },
-    { title: 'Skills', description: 'Skill offerings', value: stats.skills, icon: Wrench, href: '/admin/skills' },
-    { title: 'Stats', description: 'About statistics', value: stats.stats, icon: BarChart3, href: '/admin/stats' },
+  const cards: KpiCard[] = [
+    {
+      title: 'Projects',
+      description: 'Featured work & case studies',
+      value: stats.projects,
+      icon: FolderKanban,
+      href: '/admin/my-projects',
+    },
+    {
+      title: 'Capabilities & Process',
+      description: `${stats.services} services · ${stats.process} workflow steps`,
+      value: stats.services + stats.process,
+      icon: Workflow,
+      href: '/admin/capabilities',
+    },
+    {
+      title: 'Dev Notes',
+      description: 'Engineering notes & write-ups',
+      value: stats.notes,
+      icon: BookOpen,
+      href: '/admin/notes',
+    },
+    {
+      title: 'Unread Messages',
+      description:
+        stats.totalMessages === 1
+          ? '1 total enquiry in inbox'
+          : `${stats.totalMessages} total enquiries in inbox`,
+      value: stats.unreadMessages,
+      icon: Mail,
+      href: '/admin/messages',
+      highlight: stats.unreadMessages > 0,
+    },
+    {
+      title: 'Skills & Stack',
+      description: `${stats.heroSkills} pinned to Hero · ${stats.skills} total`,
+      value: stats.skills,
+      icon: Cpu,
+      href: '/admin/skills',
+    },
+    {
+      title: 'Experience & Education',
+      description: `${stats.experiences} work roles · ${stats.education} education`,
+      value: stats.experiences + stats.education,
+      icon: Briefcase,
+      href: '/admin/experiences',
+    },
+    {
+      title: 'Stats & FAQs',
+      description: `${stats.stats} metrics · ${stats.faqs} FAQs`,
+      value: stats.stats + stats.faqs,
+      icon: BarChart3,
+      href: '/admin/stats',
+    },
+    {
+      title: 'Sections & Copy',
+      description: 'Hero, About, Contact & Footer copy',
+      value: stats.sections,
+      icon: Layers,
+      href: '/admin/sections',
+    },
   ]
 
-  // Activity feed is derived from the record counts already fetched above —
-  // no extra API. Highest-traffic surfaces first, most recently edited unknown.
-  const activity = [
-    { label: 'Projects library', detail: `${stats.projects} case studies under management`, href: '/admin/my-projects' },
-    { label: 'Experience timeline', detail: `${stats.experiences} roles tracked`, href: '/admin/experiences' },
-    { label: 'Education & certifications', detail: `${stats.education} degrees · ${stats.certifications} certifications`, href: '/admin/education' },
-  ].filter(Boolean)
+  const livePortfolioSyncMap = [
+    {
+      block: 'Hero & About',
+      source: `Sections (${stats.sections}) · Hero Stack (${stats.heroSkills}) · About Metrics (${stats.stats})`,
+      href: '/admin/sections',
+    },
+    {
+      block: 'Projects & Case Studies',
+      source: `Projects (${stats.projects} published case studies)`,
+      href: '/admin/my-projects',
+    },
+    {
+      block: 'Capabilities & Workflow',
+      source: `Services (${stats.services}) · Process Steps (${stats.process})`,
+      href: '/admin/capabilities',
+    },
+    {
+      block: 'Dev Notes Reader',
+      source: `Dev Notes (${stats.notes} articles)`,
+      href: '/admin/notes',
+    },
+    {
+      block: 'Timeline, Stack & FAQs',
+      source: `Experience (${stats.experiences}) · Education (${stats.education}) · Skills (${stats.skills}) · FAQs (${stats.faqs})`,
+      href: '/admin/experiences',
+    },
+    {
+      block: 'Contact & Footer',
+      source: `Settings · Inbox (${stats.unreadMessages} unread / ${stats.totalMessages} total)`,
+      href: '/admin/settings',
+    },
+  ]
 
   return (
     <AdminShell>
-      <div className="mx-auto max-w-[1400px] space-y-6">
+      <div className="mx-auto max-w-[1400px] space-y-7">
         <AdminPageHeader
           title="Dashboard"
-          description="Overview of every managed record in the portfolio."
-          actions={<Badge variant={loading ? 'pending' : 'active'}>{loading ? 'Syncing' : 'In sync'}</Badge>}
+          description="Live 1:1 overview of every section powering your portfolio."
+          actions={
+            <div className="flex items-center gap-2.5">
+              <Badge variant={loading ? 'pending' : 'active'}>
+                {loading ? 'Syncing' : 'Live Sync Active'}
+              </Badge>
+              <Button variant="outline" size="sm" asChild>
+                <a href="/" target="_blank" rel="noopener noreferrer">
+                  Preview Portfolio
+                  <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" strokeWidth={1.6} />
+                </a>
+              </Button>
+            </div>
+          }
         />
 
-        {/* Stat cards — staggered fade-up entry */}
-        <div className="admin-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* KPI Grid */}
+        <div className="admin-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((card) => (
-            <Link key={card.title} href={card.href} className="group outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
-              <Card className="h-full cursor-pointer rounded-lg border border-border bg-card p-6 transition-shadow duration-200 hover:shadow-md">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-muted-foreground">{card.title}</p>
-                  <card.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+            <Link
+              key={card.title}
+              href={card.href}
+              className="group rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Card className="h-full cursor-pointer rounded-[14px] border border-border bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+                    {card.highlight && (
+                      <span
+                        aria-hidden
+                        className="h-2 w-2 rounded-full bg-[#d6ff3f] ring-1 ring-[#0a0a0a]/30"
+                      />
+                    )}
+                    <span>{card.title}</span>
+                  </p>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-muted text-foreground transition-colors group-hover:bg-[#0a0a0a] group-hover:text-[#d6ff3f] dark:group-hover:bg-[#d6ff3f] dark:group-hover:text-[#0a0a0a]">
+                    <card.icon className="h-4 w-4" strokeWidth={1.6} />
+                  </span>
                 </div>
-                <div className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-foreground">
-                  {loading ? '—' : card.value}
+                <div className="mt-3 text-[32px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-foreground">
+                  {loading ? '...' : card.value}
                 </div>
-                <p className="mt-1 text-sm text-muted-foreground">{card.description}</p>
-                <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                  <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  Active content
-                </p>
+                <p className="mt-2.5 text-[12.5px] text-muted-foreground">{card.description}</p>
               </Card>
             </Link>
           ))}
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
-          {/* Recent activity / last-edited areas, from the same fetched counts */}
-          <Card className="rounded-lg border border-border bg-card">
+        <div className="grid gap-5 xl:grid-cols-12">
+          {/* Live Portfolio Sync Map */}
+          <Card className="rounded-[14px] border border-border bg-card xl:col-span-7">
             <CardHeader>
-              <CardTitle className="text-base font-semibold">Recent activity</CardTitle>
-              <CardDescription>Areas with live content under management</CardDescription>
+              <CardTitle className="text-[16px] font-semibold">Live Portfolio Sync Map</CardTitle>
+              <CardDescription>
+                Every public portfolio area mapped directly to its CMS module and live record count
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-              {activity.map((item) => (
+              {livePortfolioSyncMap.map((item) => (
                 <Link
-                  key={item.href}
+                  key={item.block}
                   href={item.href}
-                  className="flex items-center gap-4 rounded-md border border-border px-4 py-3 transition-colors duration-200 hover:bg-accent"
+                  className="group flex items-center justify-between gap-4 rounded-[10px] border border-border px-4 py-3 transition-colors duration-200 hover:bg-accent"
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
-                    <p className="truncate text-xs text-muted-foreground">{item.detail}</p>
+                    <p className="truncate text-[14px] font-medium text-foreground">{item.block}</p>
+                    <p className="truncate text-[12px] text-muted-foreground">
+                      {loading ? 'Loading live counts...' : item.source}
+                    </p>
                   </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-status-active-bg px-2.5 py-1 text-[11px] font-medium text-status-active-text">
+                    <CheckCircle2 className="h-3 w-3" strokeWidth={1.8} />
+                    Synced
+                  </span>
                 </Link>
               ))}
             </CardContent>
           </Card>
 
-          <Card className="rounded-lg border border-border bg-card">
+          {/* Quick Actions */}
+          <Card className="flex flex-col justify-between rounded-[14px] border border-border bg-card xl:col-span-5">
             <CardHeader>
-              <CardTitle className="text-base font-semibold">System</CardTitle>
-              <CardDescription>Platform the admin runs on</CardDescription>
+              <CardTitle className="text-[16px] font-semibold">Quick Actions</CardTitle>
+              <CardDescription>Jump straight into frequent portfolio edits</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-2">
               {[
-                { label: 'Framework', value: 'Next.js App Router' },
-                { label: 'Database', value: 'SQLite (WAL)' },
-                { label: 'Auth', value: 'JWT + httpOnly cookie' },
-              ].map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between border-b border-border py-3 last:border-b-0"
+                { label: 'Edit Hero & Section Copy', href: '/admin/sections', icon: Layers },
+                { label: 'Manage Projects & Case Studies', href: '/admin/my-projects', icon: FolderKanban },
+                { label: 'Update Capabilities & Process', href: '/admin/capabilities', icon: Workflow },
+                { label: 'Write or Edit Dev Notes', href: '/admin/notes', icon: BookOpen },
+                { label: 'Review Contact Inbox', href: '/admin/messages', icon: Mail },
+                { label: 'Configure Brand & Social Settings', href: '/admin/settings', icon: Settings },
+              ].map((action) => (
+                <Link
+                  key={action.href}
+                  href={action.href}
+                  className="flex items-center justify-between rounded-[10px] border border-border px-3.5 py-2.5 text-[13.5px] font-medium text-foreground transition-colors hover:bg-accent"
                 >
-                  <span className="text-sm text-muted-foreground">{row.label}</span>
-                  <span className="text-sm font-medium text-foreground">{row.value}</span>
-                </div>
+                  <span className="inline-flex items-center gap-2.5">
+                    <action.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                    {action.label}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.6} />
+                </Link>
               ))}
             </CardContent>
           </Card>

@@ -1,15 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AdminShell } from '@/components/admin/admin-shell'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import {FileText, Image as ImageIcon, Pencil, Plus, Trash2, Upload} from 'lucide-react'
-import { FormModal } from '@/components/admin/form-modal'
+import { FileText, Image as ImageIcon, ImageOff, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
+
+import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
+import { FormModal } from '@/components/admin/form-modal'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,76 +16,199 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { LangTabs, AutoTranslateButton } from '@/components/admin/lang-tabs'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { SafeImage } from '@/components/ui/safe-image'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import type { Section } from '@/types/admin'
 
-interface Section {
-  id: number
+interface SectionConfig {
+  slug: string
+  label: string
+  target: string
+  description: string
+  titleLabel: string
+  titlePlaceholder: string
+  titleHint?: string
+  showSubtitle: boolean
+  subtitleLabel?: string
+  subtitlePlaceholder?: string
+  showContent: boolean
+  contentLabel?: string
+  contentPlaceholder?: string
+  contentHint?: string
+  contentRows?: number
+  showImage: boolean
+  imageLabel?: string
+}
+
+const SECTION_CONFIGS: SectionConfig[] = [
+  {
+    slug: 'hero',
+    label: 'Hero',
+    target: 'Home Hero',
+    description: 'Display name, intro paragraph, primary role line, and portrait photo.',
+    titleLabel: 'Display Name *',
+    titlePlaceholder: 'e.g. Adam Ghazy Al Falah',
+    showSubtitle: true,
+    subtitleLabel: 'Hero Intro Paragraph',
+    subtitlePlaceholder: 'Short introduction shown directly under your display name...',
+    showContent: true,
+    contentLabel: 'Primary Role',
+    contentPlaceholder: 'e.g. Mobile & Full-Stack Engineer',
+    contentRows: 2,
+    showImage: true,
+    imageLabel: 'Portrait Photo',
+  },
+  {
+    slug: 'about',
+    label: 'About',
+    target: 'Home + About Page',
+    description: 'About heading, Home scroll-reveal statement, and About page biography.',
+    titleLabel: 'About Heading *',
+    titlePlaceholder: 'e.g. Engineering software that holds up in production',
+    showSubtitle: true,
+    subtitleLabel: 'Home Scroll-Reveal Statement',
+    subtitlePlaceholder: 'High-impact statement revealed as visitors scroll the Home page...',
+    showContent: true,
+    contentLabel: 'About Page Bio',
+    contentPlaceholder: 'Write your bio here. Separate paragraphs with a blank line.',
+    contentHint: 'Separate paragraphs with a blank line.',
+    contentRows: 5,
+    showImage: false,
+  },
+  {
+    slug: 'projects',
+    label: 'Projects',
+    target: 'Projects Page',
+    description: 'Section heading and subtitle for All Project.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. All Project',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Brief lead-in for your featured work and case studies...',
+    showContent: false,
+    showImage: false,
+  },
+  {
+    slug: 'services',
+    label: 'Capabilities',
+    target: 'Home Capabilities',
+    description: 'Section heading and subtitle for the Capabilities grid.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. Areas of focus.',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Short summary of your mobile, web, and backend capabilities...',
+    showContent: false,
+    showImage: false,
+  },
+  {
+    slug: 'process',
+    label: 'Workflow',
+    target: 'Home Workflow',
+    description: 'Section heading and subtitle for the Engineering Workflow steps.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. How projects move from spec to launch',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Overview of your development and shipping process...',
+    showContent: false,
+    showImage: false,
+  },
+  {
+    slug: 'notes',
+    label: 'Dev Notes',
+    target: 'Home + Dev Notes',
+    description: 'Section heading and subtitle for Engineering Notes.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. Engineering Notes',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Field notes on mobile offline sync, performance, and APIs...',
+    showContent: false,
+    showImage: false,
+  },
+  {
+    slug: 'experience',
+    label: 'Experience',
+    target: 'Home + About Timeline',
+    description: 'Section heading and subtitle for Experience & Education shown on Home and About.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. Experience & Background',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Teams, roles, and shipped products over the years...',
+    showContent: false,
+    showImage: false,
+  },
+  {
+    slug: 'skills',
+    label: 'Tech Stack',
+    target: 'About Tech Stack',
+    description: 'Section heading and subtitle for the tools and stack matrix.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. Tech Stack & Tools',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Core frameworks, databases, and tooling used in production...',
+    showContent: false,
+    showImage: false,
+  },
+  {
+    slug: 'contact',
+    label: 'Contact',
+    target: 'Contact + About Pill',
+    description: 'Contact page heading, intro text, and Availability Status Pill text.',
+    titleLabel: 'Section Title *',
+    titlePlaceholder: 'e.g. Start a conversation',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Invite prospective clients or teams to reach out...',
+    showContent: true,
+    contentLabel: 'Availability Status Pill',
+    contentPlaceholder: 'e.g. Available for Q2 projects & full-time roles',
+    contentHint: 'Shown in the live availability pill on Contact and About pages.',
+    contentRows: 2,
+    showImage: false,
+  },
+  {
+    slug: 'footer',
+    label: 'Footer',
+    target: 'Global Footer',
+    description: 'Large display headline and short subtitle in the site footer.',
+    titleLabel: 'Footer Headline *',
+    titlePlaceholder: 'e.g. Let us build',
+    titleHint: 'Keep <= 3 words so it stays on 1 line!',
+    showSubtitle: true,
+    subtitleLabel: 'Subtitle',
+    subtitlePlaceholder: 'Short closing line below the display headline...',
+    showContent: false,
+    showImage: false,
+  },
+]
+
+const SECTION_CONFIG_MAP: Record<string, SectionConfig> = Object.fromEntries(
+  SECTION_CONFIGS.map((cfg) => [cfg.slug, cfg])
+)
+
+interface SectionFormState {
   slug: string
   title: string
-  title_id?: string
-  subtitle?: string
-  subtitle_id?: string
-  content?: string
-  content_id?: string
-  image_url?: string
-  sort_order: number
+  subtitle: string
+  content: string
+  image_url: string
 }
 
-const emptyForm = {
+const emptyForm: SectionFormState = {
   slug: '',
   title: '',
-  title_id: '',
   subtitle: '',
-  subtitle_id: '',
   content: '',
-  content_id: '',
   image_url: '',
-}
-
-const SECTION_GUIDES: Record<string, { label: string; desc: string }> = {
-  hero: {
-    label: 'Hero',
-    desc: 'Homepage hero: name, role line, and profile photo.',
-  },
-  about: {
-    label: 'About (Overview)',
-    desc: 'Overview paragraphs on the homepage under the hero.',
-  },
-  projects: {
-    label: 'Projects',
-    desc: 'Heading + description for the Projects block on the homepage.',
-  },
-  experience: {
-    label: 'Experience',
-    desc: 'Heading + description for the Experience block on the homepage.',
-  },
-  education: {
-    label: 'Education',
-    desc: 'Heading for Education, description doubles as the Certification block label on the homepage.',
-  },
-  skills: {
-    label: 'Skills',
-    desc: 'Heading + description for the Skills page and Tools block on the homepage.',
-  },
-  contact: {
-    label: 'Contact',
-    desc: 'Heading + subtitle on the contact page.',
-  },
-}
-
-/**
- * Which fields the frontend actually renders per slug. Keeps the CMS form in
- * sync with what is displayed — no dead inputs for fields that are never read.
- */
-const SECTION_FIELDS: Record<string, { title: boolean; subtitle: boolean; content: boolean; image: boolean }> = {
-  hero: { title: true, subtitle: false, content: true, image: true },
-  about: { title: true, subtitle: true, content: true, image: false },
-  projects: { title: true, subtitle: true, content: false, image: false },
-  experience: { title: true, subtitle: true, content: false, image: false },
-  education: { title: true, subtitle: false, content: true, image: false },
-  skills: { title: true, subtitle: true, content: false, image: false },
-  contact: { title: true, subtitle: true, content: false, image: false },
 }
 
 export default function SectionsPage() {
@@ -98,10 +217,9 @@ export default function SectionsPage() {
   const [editing, setEditing] = useState<Section | null>(null)
   const [deleteId, setDeleteId] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
-  const [formData, setFormData] = useState(emptyForm)
+  const [submitting, setSubmitting] = useState(false)
+  const [formData, setFormData] = useState<SectionFormState>(emptyForm)
   const [formOpen, setFormOpen] = useState(false)
-  const [activeLangTab, setActiveLangTab] = useState<'id' | 'en'>('id')
-  const [isTranslating, setIsTranslating] = useState(false)
 
   useEffect(() => {
     fetchSections()
@@ -111,7 +229,8 @@ export default function SectionsPage() {
     try {
       const res = await fetch('/api/sections')
       if (!res.ok) throw new Error()
-      setSections(await res.json())
+      const data = await res.json()
+      setSections(Array.isArray(data) ? data : [])
     } catch {
       toast.error('Failed to load sections')
     } finally {
@@ -119,39 +238,28 @@ export default function SectionsPage() {
     }
   }
 
-  async function handleAutoTranslateToEn() {
-    setIsTranslating(true)
-    try {
-      const translateField = async (text?: string) => {
-        if (!text || text.trim() === '') return ''
-        const res = await fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, from: 'id', to: 'en' }),
-        })
-        if (!res.ok) return text
-        const data = await res.json()
-        return data.translatedText || text
-      }
+  function openCreate(presetSlug = '') {
+    setEditing(null)
+    setFormData({ ...emptyForm, slug: presetSlug })
+    setFormOpen(true)
+  }
 
-      const [enTitle, enSub, enContent] = await Promise.all([
-        formData.title_id ? translateField(formData.title_id) : Promise.resolve(formData.title),
-        formData.subtitle_id ? translateField(formData.subtitle_id) : Promise.resolve(formData.subtitle),
-        formData.content_id && formData.slug !== 'problem' ? translateField(formData.content_id) : Promise.resolve(formData.content),
-      ])
+  function handleEdit(section: Section) {
+    setEditing(section)
+    setFormData({
+      slug: section.slug,
+      title: section.title ?? '',
+      subtitle: section.subtitle ?? '',
+      content: section.content ?? '',
+      image_url: section.image_url ?? '',
+    })
+    setFormOpen(true)
+  }
 
-      setFormData((prev) => ({
-        ...prev,
-        title: enTitle || prev.title,
-        subtitle: enSub || prev.subtitle,
-        content: enContent || prev.content,
-      }))
-      toast.success('Successfully translated Indonesian to English')
-    } catch {
-      toast.error('Failed to auto-translate')
-    } finally {
-      setIsTranslating(false)
-    }
+  function handleCancel() {
+    setEditing(null)
+    setFormData(emptyForm)
+    setFormOpen(false)
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -163,40 +271,42 @@ export default function SectionsPage() {
     data.append('file', file)
 
     try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: data,
-      })
-
+      const res = await fetch('/api/upload', { method: 'POST', body: data })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
         throw new Error(err.error || 'Upload failed')
       }
-
       const json = await res.json()
       setFormData((prev) => ({ ...prev, image_url: json.url }))
-      toast.success('Image uploaded successfully')
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to upload image')
+      toast.success('Portrait photo uploaded')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload image')
     } finally {
       setUploading(false)
+      e.target.value = ''
     }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    const slug = formData.slug.toLowerCase().trim()
+    const title = formData.title.trim()
+    if (!slug || !title) {
+      toast.error('Slug and title are required')
+      return
+    }
+
+    setSubmitting(true)
     try {
       const url = editing ? `/api/sections/${editing.id}` : '/api/sections'
       const method = editing ? 'PUT' : 'POST'
       const body = {
-        ...formData,
-        title: formData.title || formData.title_id,
-        title_id: formData.title_id || formData.title,
-        subtitle: formData.subtitle || formData.subtitle_id,
-        subtitle_id: formData.subtitle_id || formData.subtitle,
-        content: formData.content || formData.content_id,
-        content_id: formData.content_id || formData.content,
-        sort_order: editing ? editing.sort_order : 0,
+        slug,
+        title,
+        subtitle: formData.subtitle.trim(),
+        content: formData.content.trim(),
+        image_url: formData.image_url.trim(),
+        sort_order: editing ? editing.sort_order : sections.length,
         is_active: 1,
       }
 
@@ -206,14 +316,18 @@ export default function SectionsPage() {
         body: JSON.stringify(body),
       })
 
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.error || 'Failed to save section')
+      }
+
       toast.success(editing ? 'Section updated' : 'Section created')
-      setFormData(emptyForm)
-      setEditing(null)
-      setFormOpen(false)
+      handleCancel()
       fetchSections()
-    } catch {
-      toast.error('Failed to save section')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save section')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -231,45 +345,62 @@ export default function SectionsPage() {
     }
   }
 
-  function handleEdit(section: Section) {
-    setEditing(section)
-    setFormData({
-      slug: section.slug,
-      title: section.title ?? '',
-      title_id: section.title_id ?? '',
-      subtitle: section.subtitle ?? '',
-      subtitle_id: section.subtitle_id ?? '',
-      content: section.content ?? '',
-      content_id: section.content_id ?? '',
-      image_url: section.image_url ?? '',
-    })
-    setFormOpen(true)
-  }
+  const existingSlugs = new Set(sections.map((s) => s.slug))
+  const missingConfigs = SECTION_CONFIGS.filter((cfg) => !existingSlugs.has(cfg.slug))
+  const activeConfig = formData.slug ? SECTION_CONFIG_MAP[formData.slug] : undefined
 
-  function handleCancel() {
-    setEditing(null)
-    setFormData(emptyForm)
-    setFormOpen(false)
-  }
-
-  const activeGuide = formData.slug ? SECTION_GUIDES[formData.slug] : null
+  // Sort active configured slugs in canonical page order, followed by any custom/legacy slugs
+  const sortedSections = [...sections].sort((a, b) => {
+    const idxA = SECTION_CONFIGS.findIndex((c) => c.slug === a.slug)
+    const idxB = SECTION_CONFIGS.findIndex((c) => c.slug === b.slug)
+    const orderA = idxA === -1 ? 999 : idxA
+    const orderB = idxB === -1 ? 999 : idxB
+    if (orderA !== orderB) return orderA - orderB
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0)
+  })
 
   return (
     <AdminShell>
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-body-md text-muted-foreground">{sections.length} records</p>
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setFormData(emptyForm)
-              setFormOpen(true)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" strokeWidth={1.5} />
-            Add Section
-          </Button>
-        </div>
+        <AdminPageHeader
+          title="Sections & Copy"
+          description="Edit headings, copy, availability status, and hero portrait synced directly to the live portfolio."
+          actions={
+            <div className="flex items-center gap-2.5">
+              <Badge variant="secondary" className="h-7 px-3 text-[12px]">
+                {sections.filter((s) => Boolean(SECTION_CONFIG_MAP[s.slug])).length} /{' '}
+                {SECTION_CONFIGS.length} Active
+              </Badge>
+              <Button onClick={() => openCreate()}>
+                <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.6} />
+                Add Section
+              </Button>
+            </div>
+          }
+        />
+
+        {/* Quick-create pills for missing slugs */}
+        {!loading && missingConfigs.length > 0 && (
+          <Card className="rounded-[14px] border border-border bg-card">
+            <CardContent className="flex flex-wrap items-center gap-2 p-4">
+              <span className="mr-1 text-label-md font-semibold text-muted-foreground">
+                Quick-create missing sections:
+              </span>
+              {missingConfigs.map((cfg) => (
+                <button
+                  key={cfg.slug}
+                  type="button"
+                  onClick={() => openCreate(cfg.slug)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-sidebar/70 px-3 py-1 text-[12px] font-medium text-foreground transition-colors hover:border-border-strong hover:bg-accent"
+                >
+                  <Plus className="h-3 w-3" strokeWidth={1.8} />
+                  <span>{cfg.slug}</span>
+                  <span className="text-muted-foreground">({cfg.target})</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
         <FormModal
           open={formOpen}
@@ -280,295 +411,323 @@ export default function SectionsPage() {
               handleCancel()
             }
           }}
-          title={editing ? `Edit: ${formData.slug || 'Section'}` : 'Add Section'}
-          description={activeGuide ? activeGuide.desc : 'Configure section content, titles, and media'}
-          headerExtra={
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <LangTabs value={activeLangTab} onChange={setActiveLangTab} />
-              <AutoTranslateButton
-                onClick={handleAutoTranslateToEn}
-                busy={isTranslating}
-                disabled={isTranslating || (!formData.title_id && !formData.subtitle_id)}
-              />
-            </div>
+          title={
+            editing
+              ? `Edit Section: ${activeConfig ? activeConfig.label : editing.slug}`
+              : activeConfig
+                ? `Create Section: ${activeConfig.label}`
+                : 'Add Section'
+          }
+          description={
+            activeConfig
+              ? `${activeConfig.target}: ${activeConfig.description}`
+              : 'Configure headings, copy, and media for a portfolio section.'
           }
           footer={
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" className="flex-1" onClick={handleCancel}>
+            <div className="flex items-center justify-end gap-2.5">
+              <Button type="button" variant="outline" onClick={handleCancel} disabled={submitting}>
                 Cancel
               </Button>
-              <Button type="submit" form="section-form" className="flex-1">
-                {editing ? 'Update Section' : 'Add Section'}
+              <Button type="submit" form="section-form" disabled={submitting || uploading}>
+                {submitting ? 'Saving...' : editing ? 'Save Changes' : 'Create Section'}
               </Button>
             </div>
           }
         >
           <form id="section-form" onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="slug">Section Identifier (Slug) *</Label>
-                  <Input
-                    id="slug"
-                    value={formData.slug}
-                    onChange={(e) => setFormData({ ...formData, slug: e.target.value.toLowerCase().trim() })}
-                    placeholder="hero, about, projects, experience, education, skills, contact..."
-                    required
-                    disabled={!!editing}
-                  />
-                  {!editing && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {Object.keys(SECTION_FIELDS).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, slug: s })}
-                          className="rounded-[12px] border px-2 py-0.5 text-label-md transition-colors hover:bg-accent hover:text-accent-foreground"
-                        >
-                          +{s}
-                        </button>
-                      ))}
-                    </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sec-slug">Section Slug *</Label>
+              <Input
+                id="sec-slug"
+                value={formData.slug}
+                onChange={(e) =>
+                  setFormData({ ...formData, slug: e.target.value.toLowerCase().trim() })
+                }
+                placeholder="hero, about, projects, services, process, notes..."
+                required
+                disabled={Boolean(editing)}
+              />
+              {!editing && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {SECTION_CONFIGS.map((cfg) => {
+                    const selected = formData.slug === cfg.slug
+                    const alreadyExists = existingSlugs.has(cfg.slug)
+                    return (
+                      <button
+                        key={cfg.slug}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, slug: cfg.slug })}
+                        className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors ${
+                          selected
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : alreadyExists
+                              ? 'border-border bg-muted/50 text-muted-foreground hover:bg-accent'
+                              : 'border-border bg-card text-foreground hover:bg-accent'
+                        }`}
+                      >
+                        {cfg.slug}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {formData.slug && !activeConfig && (
+              <div
+                className="rounded-[10px] border px-3 py-2 text-body-sm"
+                style={{
+                  background: 'var(--color-status-pending-bg)',
+                  borderColor: 'var(--color-status-pending-text)',
+                  color: 'var(--color-status-pending-text)',
+                }}
+              >
+                Slug &quot;{formData.slug}&quot; is not in the active 10-slug portfolio map. Choose
+                one of the pills above so it renders on the live site.
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="sec-title">{activeConfig?.titleLabel ?? 'Title *'}</Label>
+              <Input
+                id="sec-title"
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                placeholder={activeConfig?.titlePlaceholder ?? 'Section heading'}
+                required
+              />
+              {activeConfig?.titleHint && (
+                <p className="text-label-sm font-medium text-muted-foreground">
+                  {activeConfig.titleHint}
+                </p>
+              )}
+            </div>
+
+            {(activeConfig ? activeConfig.showSubtitle : true) && (
+              <div className="space-y-1.5">
+                <Label htmlFor="sec-subtitle">
+                  {activeConfig?.subtitleLabel ?? 'Subtitle'}
+                </Label>
+                <Textarea
+                  id="sec-subtitle"
+                  rows={3}
+                  value={formData.subtitle}
+                  onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+                  placeholder={activeConfig?.subtitlePlaceholder ?? 'Supporting subtitle copy...'}
+                />
+              </div>
+            )}
+
+            {(activeConfig ? activeConfig.showContent : true) && (
+              <div className="space-y-1.5">
+                <Label htmlFor="sec-content">{activeConfig?.contentLabel ?? 'Content'}</Label>
+                <Textarea
+                  id="sec-content"
+                  rows={activeConfig?.contentRows ?? 3}
+                  value={formData.content}
+                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                  placeholder={activeConfig?.contentPlaceholder ?? 'Additional section copy...'}
+                />
+                {activeConfig?.contentHint && (
+                  <p className="text-label-sm text-muted-foreground">
+                    {activeConfig.contentHint}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {activeConfig?.showImage && (
+              <div className="space-y-2.5 rounded-[12px] border border-border bg-sidebar/40 p-3.5">
+                <Label>{activeConfig.imageLabel ?? 'Portrait Photo'}</Label>
+                <div className="flex items-center gap-2.5">
+                  <label className="flex-1 cursor-pointer">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="pointer-events-none w-full bg-card"
+                      disabled={uploading}
+                      asChild
+                    >
+                      <span>
+                        <Upload className="mr-2 h-4 w-4" strokeWidth={1.6} />
+                        {uploading ? 'Uploading...' : 'Upload Portrait Photo'}
+                      </span>
+                    </Button>
+                    <input
+                      type="file"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                      accept="image/*"
+                      disabled={uploading}
+                    />
+                  </label>
+                  {formData.image_url && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setFormData({ ...formData, image_url: '' })}
+                    >
+                      Remove
+                    </Button>
                   )}
                 </div>
 
-                {formData.slug && !SECTION_FIELDS[formData.slug] && (
-                  <div className="rounded-[12px] border px-3 py-2 text-body-sm" style={{ background: 'var(--color-status-pending-bg)', borderColor: 'var(--color-status-pending-text)', color: 'var(--color-status-pending-text)' }}>
-                    Slug &quot;{formData.slug}&quot; is not rendered by the frontend. Use one of the quick-fill slugs
-                    above so the content actually shows up on the site.
+                {formData.image_url && (
+                  <div className="flex items-center gap-3 rounded-[10px] border border-border bg-card p-2.5">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border bg-muted">
+                      <SafeImage
+                        src={formData.image_url}
+                        alt="Hero portrait preview"
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <ImageOff className="h-5 w-5 text-muted-foreground" strokeWidth={1.6} />
+                        }
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Badge variant="active">Active Photo</Badge>
+                      <p className="truncate text-label-sm text-muted-foreground">
+                        {formData.image_url}
+                      </p>
+                    </div>
                   </div>
                 )}
-
-                {(() => {
-                  const fields = SECTION_FIELDS[formData.slug]
-                  const titleLabels: Record<'id' | 'en', string> = {
-                    id: 'Judul Seksi (ID) *',
-                    en: 'Section Title (EN) *',
-                  }
-                  const subLabels: Record<'id' | 'en', string> = {
-                    id: 'Deskripsi (ID)',
-                    en: 'Description (EN)',
-                  }
-                  const contentLabels: Record<'id' | 'en', string> = {
-                    id: formData.slug === 'hero' ? 'Role / Posisi (ID)' : formData.slug === 'education' ? 'Label Blok Sertifikasi (ID)' : 'Paragraf (ID)',
-                    en: formData.slug === 'hero' ? 'Role / Position Line (EN)' : formData.slug === 'education' ? 'Certification Block Label (EN)' : 'Paragraph (EN)',
-                  }
-                  return (
-                    <>
-                      {fields?.title !== false && (
-                        <div className="space-y-2">
-                          <Label htmlFor={activeLangTab === 'id' ? 'title_id' : 'title'}>
-                            {activeLangTab === 'id' ? titleLabels.id : titleLabels.en}
-                            {formData.slug === 'hero' && (activeLangTab === 'id' ? ' — Nama Lengkap (ID) *' : ' — Full Name (EN) *')}
-                          </Label>
-                          {activeLangTab === 'id' ? (
-                            <Input
-                              id="title_id"
-                              value={formData.title_id}
-                              onChange={(e) => setFormData({ ...formData, title_id: e.target.value })}
-                              placeholder={formData.slug === 'hero' ? 'contoh: Adam Ghazy Al Falah' : 'contoh: Projects & Case Studies'}
-                              required={!formData.title}
-                            />
-                          ) : (
-                            <Input
-                              id="title"
-                              value={formData.title}
-                              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                              placeholder={formData.slug === 'hero' ? 'e.g. Adam Ghazy Al Falah' : 'e.g. Projects & Case Studies'}
-                              required={!formData.title_id}
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      {fields?.subtitle && (
-                        <div className="space-y-2">
-                          <Label htmlFor={activeLangTab === 'id' ? 'subtitle_id' : 'subtitle'}>
-                            {activeLangTab === 'id' ? subLabels.id : subLabels.en}
-                          </Label>
-                          {activeLangTab === 'id' ? (
-                            <Textarea
-                              id="subtitle_id"
-                              value={formData.subtitle_id}
-                              onChange={(e) => setFormData({ ...formData, subtitle_id: e.target.value })}
-                              placeholder="Teks deskripsi ringkas..."
-                              rows={3}
-                            />
-                          ) : (
-                            <Textarea
-                              id="subtitle"
-                              value={formData.subtitle}
-                              onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-                              placeholder="Short descriptive text..."
-                              rows={3}
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      {fields?.content && (
-                        <div className="space-y-2">
-                          <Label htmlFor="content">
-                            {activeLangTab === 'id' ? contentLabels.id : contentLabels.en}
-                          </Label>
-                          <Textarea
-                            id="content"
-                            value={activeLangTab === 'id' ? formData.content_id || formData.content : formData.content || formData.content_id}
-                            onChange={(e) => {
-                              if (activeLangTab === 'id') {
-                                setFormData({ ...formData, content_id: e.target.value, content: formData.content || e.target.value })
-                              } else {
-                                setFormData({ ...formData, content: e.target.value, content_id: formData.content_id || e.target.value })
-                              }
-                            }}
-                            placeholder={
-                              formData.slug === 'hero'
-                                ? 'e.g. Mobile, Frontend & Backend Developer'
-                                : formData.slug === 'education'
-                                  ? 'e.g. Certification'
-                                  : 'Optional second paragraph...'
-                            }
-                            rows={2}
-                          />
-                        </div>
-                      )}
-
-                      {fields?.image && (
-                        <div className="space-y-2">
-                          <Label htmlFor="image_url">Hero Profile Photo</Label>
-                          <div className="space-y-3">
-                            <div className="flex items-center gap-3">
-                              <label className="flex-1">
-                                <Button variant="outline" className="w-full pointer-events-none" disabled={uploading} asChild>
-                                  <span className="cursor-pointer">
-                                    <Upload className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                                    {uploading ? 'Uploading...' : 'Choose photo to upload'}
-                                  </span>
-                                </Button>
-                                <input type="file" onChange={handleFileUpload} className="hidden" accept="image/*" />
-                              </label>
-                              {formData.image_url && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setFormData({ ...formData, image_url: '' })}
-                                >
-                                  Remove
-                                </Button>
-                              )}
-                            </div>
-
-                            {formData.image_url && (
-                              <div className="relative flex items-center gap-3 overflow-hidden rounded-[12px] border bg-muted/20 p-2">
-                                <img
-                                  src={formData.image_url}
-                                  alt="preview"
-                                  className="h-16 w-16 rounded-[12px] border object-cover"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate text-label-md text-muted-foreground">{formData.image_url}</p>
-                                  <Badge variant="active">Active</Badge>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )
-                })()}
-
+              </div>
+            )}
           </form>
         </FormModal>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Configured Sections</CardTitle>
-              <CardDescription>{sections.length} active sections on your homepage</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <p className="py-12 text-center text-body-md text-muted-foreground">Loading...</p>
-              ) : sections.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                  <FileText className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} />
-                  <p className="text-sm font-medium text-foreground">No sections found</p>
-                  <p className="text-sm text-muted-foreground">Add your first section to structure the portfolio.</p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {sections.map((section) => (
-                    <li
-                      key={section.id}
-                      className="flex items-start gap-4 py-4 transition-colors hover:bg-sidebar"
-                    >
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border bg-muted/30">
-                        {section.image_url ? (
-                          <img src={section.image_url} alt={section.title} className="h-full w-full object-cover" />
-                        ) : (
-                          <span className="text-label-section uppercase text-muted-foreground">
-                            {section.slug.slice(0, 3)}
-                          </span>
-                        )}
-                      </div>
+        {/* Sections Grid */}
+        {loading ? (
+          <Card className="rounded-[14px] border border-border bg-card">
+            <CardContent className="py-14 text-center text-body-md text-muted-foreground">
+              Loading sections...
+            </CardContent>
+          </Card>
+        ) : sortedSections.length === 0 ? (
+          <Card className="rounded-[14px] border border-border bg-card">
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-muted text-muted-foreground">
+                <FileText className="h-6 w-6" strokeWidth={1.5} />
+              </div>
+              <div>
+                <p className="text-[15px] font-semibold text-foreground">No sections configured</p>
+                <p className="mt-1 text-body-md text-muted-foreground">
+                  Use the quick-create buttons above to populate your portfolio copy.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {sortedSections.map((section) => {
+              const cfg = SECTION_CONFIG_MAP[section.slug]
+              return (
+                <Card
+                  key={section.id}
+                  className="rounded-[14px] border border-border bg-card transition-colors hover:border-border-strong"
+                >
+                  <CardContent className="flex h-full flex-col justify-between gap-3 p-5">
+                    <div className="flex items-start gap-3.5">
+                      {section.image_url ? (
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border bg-muted">
+                          <SafeImage
+                            src={section.image_url}
+                            alt={section.title}
+                            className="h-full w-full object-cover"
+                            fallback={
+                              <span className="text-label-section uppercase text-muted-foreground">
+                                {section.slug.slice(0, 3)}
+                              </span>
+                            }
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-sidebar text-label-section uppercase text-muted-foreground">
+                          {section.slug.slice(0, 3)}
+                        </div>
+                      )}
 
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center gap-2">
-                          <Badge variant="secondary">{section.slug}</Badge>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="secondary" className="font-mono text-[11px]">
+                            {section.slug}
+                          </Badge>
+                          {cfg ? (
+                            <Badge variant="active">{cfg.target}</Badge>
+                          ) : (
+                            <Badge variant="draft">Unused slug</Badge>
+                          )}
                           {section.image_url && (
-                            <span className="flex items-center gap-1 text-label-md text-muted-foreground">
-                              <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} /> photo
+                            <span className="inline-flex items-center gap-1 text-label-sm text-muted-foreground">
+                              <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} />
+                              Photo
                             </span>
                           )}
                         </div>
-                        <h4 className="truncate text-headline-sm text-foreground">{section.title}</h4>
-                        {section.title_id && section.title_id !== section.title && (
-                          <p className="text-label-md text-muted-foreground">ID: {section.title_id}</p>
-                        )}
+
+                        <h3 className="text-[15.5px] font-semibold text-foreground">
+                          {section.title}
+                        </h3>
+
                         {section.subtitle && (
-                          <p className="mt-0.5 line-clamp-2 text-body-sm text-muted-foreground">
+                          <p className="line-clamp-2 text-[13px] text-muted-foreground">
                             {section.subtitle}
+                          </p>
+                        )}
+
+                        {section.content && (
+                          <p className="line-clamp-2 rounded-[8px] border border-border bg-sidebar/50 px-2.5 py-1.5 text-[12px] text-muted-foreground">
+                            {section.content}
                           </p>
                         )}
                       </div>
 
-                      <div className="flex shrink-0 gap-1">
+                      <div className="flex shrink-0 items-center gap-0.5">
                         <Button
                           size="icon"
                           variant="ghost"
                           className="h-8 w-8 rounded-[8px]"
                           onClick={() => handleEdit(section)}
-                          title="Edit Section"
-                          aria-label="Edit Section"
+                          title="Edit section"
+                          aria-label="Edit section"
                         >
-                          <Pencil className="h-4 w-4" strokeWidth={1.5} />
+                          <Pencil className="h-4 w-4" strokeWidth={1.6} />
                         </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-8 w-8 rounded-[8px]"
-                          onClick={() => setDeleteId(section.id)}
-                          title="Delete Section"
-                          aria-label="Delete Section"
+                          className="h-8 w-8 rounded-[8px] text-destructive hover:text-destructive"
+                          onClick={() => setDeleteId(section.id ?? null)}
+                          title="Delete section"
+                          aria-label="Delete section"
                         >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.6} />
                         </Button>
                       </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
 
-        <AlertDialog open={deleteId !== null} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Section</AlertDialogTitle>
-              <AlertDialogDescription>Are you sure? This action cannot be undone.</AlertDialogDescription>
+              <AlertDialogDescription>
+                Are you sure you want to delete this section? The live site will fall back to default copy.
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={handleDelete}>Delete</AlertDialogAction>
+              <AlertDialogAction variant="destructive" onClick={handleDelete}>
+                Delete
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

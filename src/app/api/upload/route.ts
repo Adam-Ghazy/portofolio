@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
 import { requireAuth } from '@/lib/auth';
-import sharp from 'sharp';
+import type sharp from 'sharp';
+
+function loadSharp(): typeof sharp {
+  const dynamicRequire = eval('require') as NodeRequire;
+  const pkgName = ['sha', 'rp'].join('');
+  return dynamicRequire(pkgName) as typeof sharp;
+}
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska'];
@@ -49,7 +55,8 @@ export async function POST(request: NextRequest) {
     } else if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
       finalExt = file.type === 'image/svg+xml' ? '.svg' : '.gif';
     } else {
-      finalBuffer = await sharp(buffer)
+      const sharpFn = loadSharp();
+      finalBuffer = await sharpFn(buffer)
         .webp({ quality: 80, effort: 4 })
         .toBuffer();
     }

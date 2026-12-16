@@ -15,8 +15,7 @@ import {
 import { adminNavigation } from './app-sidebar'
 
 /**
- * ⌘K palette: navigates every admin page + "View Site". Opens via the search
- * button in the admin header; toggled by Cmd/Ctrl+K from AdminShell; ESC closes.
+ * Cmd/Ctrl+K palette: navigates every CMS module + quick actions.
  */
 export function CommandPalette({
   open,
@@ -36,15 +35,15 @@ export function CommandPalette({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Type a page or command…" />
+      <CommandInput placeholder="Jump to a CMS page or command..." />
       <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
+        <CommandEmpty>No matching pages or commands.</CommandEmpty>
         {adminNavigation.map((section) => (
           <CommandGroup key={section.label} heading={section.label}>
             {section.items.map((item) => (
               <CommandItem
                 key={item.href}
-                value={`${item.name} ${section.label}`}
+                value={`${item.name} ${section.label} ${item.keywords ?? ''}`}
                 onSelect={() => go(item.href)}
               >
                 <item.icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
@@ -54,22 +53,19 @@ export function CommandPalette({
           </CommandGroup>
         ))}
         <CommandSeparator />
-        <CommandGroup heading="Actions">
-          <CommandItem onSelect={() => go('/admin/settings')}>
-            <LogOut className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-            Account settings
-          </CommandItem>
+        <CommandGroup heading="Quick Actions">
           <CommandItem
-            value="view site open public portfolio"
+            value="view live site open public portfolio preview"
             onSelect={() => {
               onOpenChange(false)
               window.open('/', '_blank', 'noopener,noreferrer')
             }}
           >
             <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-            View Site
+            View Live Site
           </CommandItem>
           <CommandItem
+            value="log out sign out exit admin"
             onSelect={() => {
               onOpenChange(false)
               onLogout()
