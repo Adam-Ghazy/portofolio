@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { PortfolioPage } from "./data";
 import { getPageHref } from "./routes";
@@ -8,6 +8,7 @@ import { getPageHref } from "./routes";
 /* ==========================================================================
    1. Global Figma Selection Box (.pf-sel)
    Tracks any [data-pf-select="# Layer Name"] with rAF lerp + 8 handles
+   Respects prefers-reduced-motion: reduce.
    ========================================================================== */
 export function FigmaSelectionOverlay() {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -16,7 +17,8 @@ export function FigmaSelectionOverlay() {
 
   useEffect(() => {
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-    if (!finePointer.matches) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!finePointer.matches || reducedMotion.matches) return;
 
     let activeEl: HTMLElement | null = null;
     let visible = false;
@@ -147,8 +149,19 @@ export function FigmaSelectionOverlay() {
 }
 
 /* ==========================================================================
-   2. Cursor-Origin Radial Liquid Hover Button
+   2. Cursor-Origin Radial Liquid Hover Button & Link
    ========================================================================== */
+function applyPointerOrigin(e: React.PointerEvent<HTMLElement>) {
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  const d = Math.hypot(rect.width, rect.height) * 2.15;
+  el.style.setProperty("--fx", `${x}px`);
+  el.style.setProperty("--fy", `${y}px`);
+  el.style.setProperty("--fd", `${Math.ceil(d)}px`);
+}
+
 interface RadialButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "solid" | "outline" | "lime" | "dark-outline";
   children: React.ReactNode;
@@ -162,33 +175,79 @@ export function RadialButton({
   onPointerMove,
   ...rest
 }: RadialButtonProps) {
-  const updateOrigin = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const el = e.currentTarget;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const d = Math.hypot(rect.width, rect.height) * 2.15;
-    el.style.setProperty("--fx", `${x}px`);
-    el.style.setProperty("--fy", `${y}px`);
-    el.style.setProperty("--fd", `${Math.ceil(d)}px`);
-  };
-
   return (
     <button
       type="button"
       {...rest}
       onPointerEnter={(e) => {
-        updateOrigin(e);
+        applyPointerOrigin(e);
         onPointerEnter?.(e);
       }}
       onPointerMove={(e) => {
-        updateOrigin(e);
+        applyPointerOrigin(e);
         onPointerMove?.(e);
       }}
       className={`pf-btn pf-btn-${variant} ${className}`}
     >
       {children}
     </button>
+  );
+}
+
+interface RadialLinkProps extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
+  href: string;
+  variant?: "solid" | "outline" | "lime" | "dark-outline";
+  children: React.ReactNode;
+}
+
+export function RadialLink({
+  href,
+  variant = "solid",
+  className = "",
+  children,
+  onPointerEnter,
+  onPointerMove,
+  ...rest
+}: RadialLinkProps) {
+  const isExternal =
+    href.startsWith("http://") || href.startsWith("https://") || href.startsWith("mailto:");
+
+  if (isExternal) {
+    return (
+      <a
+        href={href}
+        {...rest}
+        onPointerEnter={(e) => {
+          applyPointerOrigin(e);
+          onPointerEnter?.(e);
+        }}
+        onPointerMove={(e) => {
+          applyPointerOrigin(e);
+          onPointerMove?.(e);
+        }}
+        className={`pf-btn pf-btn-${variant} ${className}`}
+      >
+        {children}
+      </a>
+    );
+  }
+
+  return (
+    <Link
+      href={href}
+      {...rest}
+      onPointerEnter={(e) => {
+        applyPointerOrigin(e);
+        onPointerEnter?.(e);
+      }}
+      onPointerMove={(e) => {
+        applyPointerOrigin(e);
+        onPointerMove?.(e);
+      }}
+      className={`pf-btn pf-btn-${variant} ${className}`}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -220,13 +279,13 @@ export function SmartGuides({
 /* ==========================================================================
    4. Pulsing Availability Status Pill
    ========================================================================== */
-export function StatusPill({ text = "Booking projects for January" }: { text?: string }) {
+export function StatusPill({ text }: { text: string }) {
   return (
     <div
       className="inline-flex items-center gap-2.5 rounded-full bg-white px-3.5 py-2 text-[12px] font-medium text-[#0a0a0a]"
       style={{ border: "1px solid rgba(10,10,10,0.1)" }}
     >
-      <span className="relative flex h-2.5 w-2.5 items-center justify-center">
+      <span className="relative flex h-2.5 w-2.5 items-center justify-center" aria-hidden="true">
         <span className="pf-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#d6ff3f]" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d6ff3f] ring-1 ring-[#0a0a0a]/15" />
       </span>
@@ -251,6 +310,10 @@ export function Reveal({
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
@@ -281,12 +344,33 @@ export function Reveal({
 /* ==========================================================================
    6. Scroll-Linked Word-by-Word Reveal Statement (About Preview)
    ========================================================================== */
+function subscribeReducedMotion(onStoreChange: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
+}
+
 export function ScrollWordReveal({ text }: { text: string }) {
   const containerRef = useRef<HTMLParagraphElement | null>(null);
-  const [progress, setProgress] = useState(0.35);
+  const [progress, setProgress] = useState(1);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
   const words = text.split(" ");
 
   useEffect(() => {
+    if (reducedMotion) return;
+
     const update = () => {
       const el = containerRef.current;
       if (!el) return;
@@ -297,14 +381,15 @@ export function ScrollWordReveal({ text }: { text: string }) {
       const p = (start - rect.top) / (start - end);
       setProgress(Math.max(0.08, Math.min(1, p)));
     };
-    update();
+    const raf = window.requestAnimationFrame(update);
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update, { passive: true });
     return () => {
+      window.cancelAnimationFrame(raf);
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <p
@@ -313,13 +398,15 @@ export function ScrollWordReveal({ text }: { text: string }) {
     >
       {words.map((word, idx) => {
         const threshold = idx / Math.max(1, words.length);
-        const wordAlpha = Math.max(0.18, Math.min(1, (progress - threshold * 0.85) * 4.5));
+        const wordAlpha = reducedMotion
+          ? 1
+          : Math.max(0.22, Math.min(1, (progress - threshold * 0.85) * 4.5));
         return (
           <span
             key={idx}
             style={{
               opacity: wordAlpha,
-              transition: "opacity 0.18s linear",
+              transition: reducedMotion ? "none" : "opacity 0.18s linear",
             }}
             className="inline-block mr-[0.26em]"
           >
@@ -332,8 +419,9 @@ export function ScrollWordReveal({ text }: { text: string }) {
 }
 
 /* ==========================================================================
-   7. Top Floating Text Header (Matching existing FloatingHeader.tsx style)
+   7. Top Floating Text Header
    Normal bar at top -> fixed floating pill past 180px -> auto-hides on idle
+   Closed mobile menu is excluded from Tab order.
    ========================================================================== */
 interface TopHeaderProps {
   activePage: PortfolioPage;
@@ -361,7 +449,6 @@ export function FloatingTopHeader({
   const [isIdle, setIsIdle] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Scroll threshold & idle auto-hide (matching existing FloatingHeader)
   useEffect(() => {
     let idleTimer: number | undefined;
 
@@ -384,7 +471,6 @@ export function FloatingTopHeader({
     };
   }, []);
 
-  // Reveal idle pill when pointer moves near top of viewport
   useEffect(() => {
     if (!isIdle) return;
     const onMove = (e: MouseEvent) => {
@@ -394,7 +480,6 @@ export function FloatingTopHeader({
     return () => window.removeEventListener("mousemove", onMove);
   }, [isIdle]);
 
-  // Escape closes mobile menu + keyboard shortcuts H/W/A/J/C
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -402,8 +487,11 @@ export function FloatingTopHeader({
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
       const key = e.key.toLowerCase();
       if (key === "h") onNavigate("home");
       else if (key === "w" || key === "p") onNavigate("work");
@@ -422,11 +510,6 @@ export function FloatingTopHeader({
         ? "journal"
         : activePage;
   const idle = scrolled && isIdle && !menuOpen;
-
-  const handleSelect = (page: PortfolioPage) => {
-    setMenuOpen(false);
-    onNavigate(page);
-  };
 
   return (
     <header className={`pf-nav${scrolled ? " is-scrolled" : ""}${idle ? " is-idle" : ""}`}>
@@ -454,13 +537,14 @@ export function FloatingTopHeader({
         </nav>
 
         <div className="pf-nav-cta-wrap">
-          <RadialButton
+          <RadialLink
+            href={getPageHref("contact")}
             variant="solid"
             className="py-2.5 px-5 text-[13px]"
-            onClick={() => handleSelect("contact")}
+            onClick={() => setMenuOpen(false)}
           >
             Contact
-          </RadialButton>
+          </RadialLink>
         </div>
 
         <button
@@ -481,29 +565,32 @@ export function FloatingTopHeader({
         className={`pf-mobile-menu${menuOpen ? "" : " is-closed"}`}
         aria-label="Mobile navigation"
         aria-hidden={!menuOpen}
+        hidden={!menuOpen}
       >
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.page}
             href={getPageHref(item.page)}
+            tabIndex={menuOpen ? undefined : -1}
             className="pf-mobile-link no-underline"
             aria-current={effectiveActive === item.page ? "page" : undefined}
             onClick={() => setMenuOpen(false)}
           >
             <span>{item.label}</span>
-            <span className="text-[#8a8a8a]" aria-hidden="true">
+            <span className="text-[#595959]" aria-hidden="true">
               ↗
             </span>
           </Link>
         ))}
         <Link
           href={getPageHref("contact")}
+          tabIndex={menuOpen ? undefined : -1}
           className="pf-mobile-link no-underline"
           aria-current={effectiveActive === "contact" ? "page" : undefined}
           onClick={() => setMenuOpen(false)}
         >
           <span>Contact</span>
-          <span className="text-[#8a8a8a]" aria-hidden="true">
+          <span className="text-[#595959]" aria-hidden="true">
             ↗
           </span>
         </Link>
@@ -513,19 +600,25 @@ export function FloatingTopHeader({
 }
 
 /* ==========================================================================
-   8. FAQ Accordion (Hover +10px indent, #d6ff3f rotating × circle)
+   8. FAQ Accordion (Accessible aria-expanded + aria-controls)
    ========================================================================== */
 export function FaqAccordion({ items }: { items: { id?: string; q: string; a: string }[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const baseId = useId();
 
   return (
     <div className="mx-auto w-full max-w-[860px] divide-y divide-[#0a0a0a]/10 border-y border-[#0a0a0a]/10">
       {items.map((item, idx) => {
         const isOpen = openIndex === idx;
+        const buttonId = `${baseId}-btn-${idx}`;
+        const panelId = `${baseId}-panel-${idx}`;
         return (
           <div key={item.id || `${item.q}-${idx}`} className="group">
             <button
+              id={buttonId}
               type="button"
+              aria-expanded={isOpen}
+              aria-controls={panelId}
               onClick={() => setOpenIndex(isOpen ? null : idx)}
               className="flex w-full cursor-pointer items-center justify-between gap-6 py-6 text-left"
             >
@@ -536,6 +629,7 @@ export function FaqAccordion({ items }: { items: { id?: string; q: string; a: st
                 {item.q}
               </span>
               <span
+                aria-hidden="true"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-500"
                 style={{
                   backgroundColor: isOpen ? "#d6ff3f" : "transparent",
@@ -555,17 +649,13 @@ export function FaqAccordion({ items }: { items: { id?: string; q: string; a: st
               </span>
             </button>
             <div
-              className="grid transition-all duration-500"
-              style={{
-                gridTemplateRows: isOpen ? "1fr" : "0fr",
-                transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
-              }}
+              id={panelId}
+              role="region"
+              aria-labelledby={buttonId}
+              hidden={!isOpen}
+              className="pb-6"
             >
-              <div className="overflow-hidden">
-                <p className="max-w-[680px] pb-6 text-[15px] leading-[1.6] text-[#605f5f]">
-                  {item.a}
-                </p>
-              </div>
+              <p className="max-w-[680px] text-[15px] leading-[1.6] text-[#525252]">{item.a}</p>
             </div>
           </div>
         );

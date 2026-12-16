@@ -89,7 +89,7 @@ function StatsAndFaqsContent() {
 
   async function fetchStats() {
     try {
-      const res = await fetch('/api/about-stats')
+      const res = await fetch('/api/about-stats?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setStats(Array.isArray(data) ? data : [])
@@ -102,7 +102,7 @@ function StatsAndFaqsContent() {
 
   async function fetchFaqs() {
     try {
-      const res = await fetch('/api/faqs')
+      const res = await fetch('/api/faqs?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setFaqs(Array.isArray(data) ? data : [])
@@ -142,7 +142,6 @@ function StatsAndFaqsContent() {
       const body = {
         value: statForm.value.trim(),
         label,
-        label_id: label,
         sort_order: editingStat ? editingStat.sort_order : stats.length,
         is_active: editingStat ? editingStat.is_active : 1,
       }

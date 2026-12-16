@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/http-cache';
 
 /** Tables whose display order the admin may rearrange via this endpoint. */
 const TABLES: Record<string, string> = {
@@ -11,26 +12,32 @@ const TABLES: Record<string, string> = {
   faqs: 'faqs',
   experiences: 'experiences',
   education: 'education',
-  certifications: 'certifications',
   about_stats: 'about_stats',
   skills: 'skills',
 };
 
 export async function PUT(request: NextRequest) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const body = await request.json();
   const table = TABLES[body?.table];
   const items = body?.items;
-  if (!table) return NextResponse.json({ error: 'Unknown table' }, { status: 400 });
+  if (!table) {
+    return NextResponse.json({ error: 'Unknown table' }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
+  }
   if (
     !Array.isArray(items) ||
     items.length === 0 ||
     items.some((item) => typeof item?.id !== 'number' || typeof item?.sort_order !== 'number')
   ) {
-    return NextResponse.json({ error: 'items with numeric id and sort_order required' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'items with numeric id and sort_order required' },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
 
   const update = db.prepare(`UPDATE ${table} SET sort_order = ? WHERE id = ?`);
@@ -40,5 +47,5 @@ export async function PUT(request: NextRequest) {
   });
   tx(rows);
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }

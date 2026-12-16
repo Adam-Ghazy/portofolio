@@ -3,25 +3,11 @@ import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import { Readable } from 'stream';
 import path from 'path';
+import { SERVABLE_UPLOAD_MIME_BY_EXT } from '@/lib/media-formats';
+import { getUploadDir } from '@/lib/paths';
 
-// Serves uploaded media directly from disk. Needed because Next.js only
-// snapshots public/ at boot: files uploaded while the server is running
-// would otherwise 404 until the next restart.
-
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
-
-const MIME: Record<string, string> = {
-  '.webp': 'image/webp',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mov': 'video/quicktime',
-  '.mkv': 'video/x-matroska',
-};
+// Serves uploaded media directly from UPLOAD_DIR (defaults to ./public/uploads).
+// Raw SVG and MKV files are intentionally excluded from SERVABLE_UPLOAD_MIME_BY_EXT.
 
 export const dynamic = 'force-dynamic';
 
@@ -31,21 +17,28 @@ export async function GET(
 ) {
   const { path: segments } = await params;
 
-  if (!segments || segments.length === 0) {
+  if (!segments || segments.length !== 1) {
     return new Response(null, { status: 404 });
   }
 
-  // Only allow flat filenames with whitelisted media extensions
-  const filename = segments.join('/');
+  const filename = segments[0];
   const ext = path.extname(filename).toLowerCase();
-  if (segments.length !== 1 || !MIME[ext] || filename.includes('..') || filename.startsWith('.')) {
+  const contentType = SERVABLE_UPLOAD_MIME_BY_EXT[ext];
+  if (
+    !contentType ||
+    filename.includes('..') ||
+    filename.includes('/') ||
+    filename.includes('\\') ||
+    filename.startsWith('.')
+  ) {
     return new Response(null, { status: 404 });
   }
 
-  const filePath = path.join(UPLOAD_DIR, filename);
+  const uploadDir = path.resolve(getUploadDir());
+  const filePath = path.resolve(uploadDir, filename);
 
-  // Defense in depth: resolved path must stay inside UPLOAD_DIR
-  if (!filePath.startsWith(UPLOAD_DIR + path.sep)) {
+  // Defense in depth: resolved path must stay inside uploadDir
+  if (!filePath.startsWith(uploadDir + path.sep)) {
     return new Response(null, { status: 404 });
   }
 
@@ -60,10 +53,8 @@ export async function GET(
   }
 
   const fileSize = info.size;
-  const contentType = MIME[ext];
   const range = request.headers.get('range');
 
-  // Range support (required for video seeking / progressive playback)
   if (range) {
     const match = range.match(/bytes=(\d*)-(\d*)/);
     if (match) {

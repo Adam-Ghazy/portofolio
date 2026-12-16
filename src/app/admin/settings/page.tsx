@@ -287,7 +287,7 @@ export default function SettingsPage() {
                       name="new_password"
                       type="password"
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={12}
                       required
                     />
                   </div>
@@ -299,7 +299,7 @@ export default function SettingsPage() {
                       name="confirm_password"
                       type="password"
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={12}
                       required
                     />
                   </div>

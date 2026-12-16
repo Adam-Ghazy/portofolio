@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'portfolio-secret-key-change-in-production';
+import { getJwtSecret } from './jwt-secret';
 
 export interface AuthToken {
   id: number;
@@ -11,8 +10,11 @@ export interface AuthToken {
 }
 
 export function verifyToken(token: string): AuthToken | null {
+  const secret = getJwtSecret();
+  if (!secret) return null;
+
   try {
-    return jwt.verify(token, JWT_SECRET) as AuthToken;
+    return jwt.verify(token, secret) as AuthToken;
   } catch {
     return null;
   }

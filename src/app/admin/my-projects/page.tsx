@@ -14,7 +14,6 @@ import {
   Pencil,
   Plus,
   Quote,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -47,19 +46,18 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  ALLOWED_MEDIA_LABELS,
+  isAllowedImageMime,
+  isAllowedVideoMime,
+  isVideoUrl,
+  MAX_IMAGE_SIZE_BYTES,
+  MAX_VIDEO_SIZE_BYTES,
+  PROJECT_MEDIA_ACCEPT_ATTR,
+} from '@/lib/media-formats'
 import type { Project, ProjectMedia, ProjectMetric } from '@/types/admin'
 
 const CATEGORIES = ['Mobile', 'Full-Stack', 'Frontend', 'Backend / API'] as const
-
-const VISUAL_THEMES = [
-  { value: '__none__', label: 'Auto / None' },
-  { value: 'pulsepay', label: 'PulsePay (Fintech / Mobile)' },
-  { value: 'trackflow', label: 'TrackFlow (Logistics / Ops)' },
-  { value: 'devkit', label: 'DevKit (Developer Tooling)' },
-  { value: 'gatekeeper', label: 'Gatekeeper (Auth / Security)' },
-  { value: 'fieldops', label: 'FieldOps (Offline Mobile)' },
-  { value: 'metricpulse', label: 'MetricPulse (Analytics)' },
-] as const
 
 interface ProjectFormMedia {
   media_type: string
@@ -77,12 +75,12 @@ interface ProjectFormState {
   link: string
   tagline: string
   description: string
-  visual_type: string
   image_url: string
   paragraph1: string
   problem: string
   solution: string
   impact: string
+  is_active: boolean
   metrics: ProjectMetric[]
   media: ProjectFormMedia[]
   includeCode: boolean
@@ -105,12 +103,12 @@ const emptyForm: ProjectFormState = {
   link: '',
   tagline: '',
   description: '',
-  visual_type: '',
   image_url: '',
   paragraph1: '',
   problem: '',
   solution: '',
   impact: '',
+  is_active: true,
   metrics: [],
   media: [],
   includeCode: false,
@@ -131,10 +129,12 @@ function getNarrativeCount(p: Project): number {
 
 function getCoverMedia(p: Project): { url: string; isVideo: boolean } | null {
   if (p.media && p.media.length > 0 && p.media[0].url) {
-    return { url: p.media[0].url, isVideo: p.media[0].media_type === 'video' }
+    const url = p.media[0].url.trim()
+    return { url, isVideo: p.media[0].media_type === 'video' || isVideoUrl(url) }
   }
   if (p.image_url && p.image_url.trim()) {
-    return { url: p.image_url.trim(), isVideo: false }
+    const url = p.image_url.trim()
+    return { url, isVideo: isVideoUrl(url) }
   }
   return null
 }
@@ -161,7 +161,7 @@ export default function ProjectsPage() {
 
   async function fetchProjects() {
     try {
-      const res = await fetch('/api/projects')
+      const res = await fetch('/api/projects?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setProjects(Array.isArray(data) ? data : [])
@@ -197,12 +197,12 @@ export default function ProjectsPage() {
       link: p.link ?? '',
       tagline: p.tagline ?? '',
       description: p.description ?? '',
-      visual_type: p.visual_type ?? '',
       image_url: p.image_url ?? '',
       paragraph1: p.paragraph1 ?? '',
       problem: p.problem ?? '',
       solution: p.solution ?? '',
       impact: p.impact ?? '',
+      is_active: Boolean(p.is_active),
       metrics: Array.isArray(p.metrics)
         ? p.metrics.map((m) => ({ value: m.value ?? '', label: m.label ?? '' }))
         : [],
@@ -283,7 +283,6 @@ export default function ProjectsPage() {
         link: formData.link.trim(),
         tagline: formData.tagline.trim(),
         description: formData.description.trim(),
-        visual_type: formData.visual_type.trim(),
         image_url: coverUrl,
         paragraph1: formData.paragraph1.trim(),
         problem: formData.problem.trim(),
@@ -294,7 +293,7 @@ export default function ProjectsPage() {
         code_snippet: codeSnippet,
         quote,
         sort_order: editing ? editing.sort_order : projects.length,
-        is_active: editing ? editing.is_active : 1,
+        is_active: formData.is_active ? 1 : 0,
       }
 
       const url = editing ? `/api/projects/${editing.id}` : '/api/projects'
@@ -335,27 +334,40 @@ export default function ProjectsPage() {
     }
   }
 
+  async function handleToggleActive(p: Project) {
+    if (!p.id) return
+    const nextActive = p.is_active ? 0 : 1
+    try {
+      const res = await fetch(`/api/projects/${p.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: p.title,
+          is_active: nextActive,
+        }),
+      })
+      if (!res.ok) throw new Error()
+      toast.success(nextActive ? 'Project published' : 'Project moved to draft')
+      fetchProjects()
+    } catch {
+      toast.error('Failed to update project status')
+    }
+  }
+
   async function handleMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
 
-    const isVideo = file.type.startsWith('video/')
-    const allowedImages = [
-      'image/jpeg',
-      'image/jpg',
-      'image/png',
-      'image/webp',
-      'image/gif',
-      'image/svg+xml',
-    ]
+    const isVideo = isAllowedVideoMime(file.type)
+    const isImage = isAllowedImageMime(file.type)
 
-    if (!isVideo && !allowedImages.includes(file.type)) {
-      toast.error('Unsupported file type. Use JPG, PNG, WEBP, GIF, SVG, MP4, WEBM, or MOV.')
+    if (!isVideo && !isImage) {
+      toast.error(`Unsupported file type. Use ${ALLOWED_MEDIA_LABELS}.`)
       e.target.value = ''
       return
     }
 
-    const maxSize = isVideo ? 50 * 1024 * 1024 : 5 * 1024 * 1024
+    const maxSize = isVideo ? MAX_VIDEO_SIZE_BYTES : MAX_IMAGE_SIZE_BYTES
     if (file.size > maxSize) {
       toast.error(isVideo ? 'Video exceeds 50MB limit.' : 'Image exceeds 5MB limit.')
       e.target.value = ''
@@ -605,31 +617,32 @@ export default function ProjectsPage() {
                   />
                 </div>
 
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="proj-visual">Fallback Artwork Theme</Label>
-                  <Select
-                    value={formData.visual_type || '__none__'}
-                    onValueChange={(value) =>
-                      setFormData({
-                        ...formData,
-                        visual_type: value === '__none__' ? '' : value,
-                      })
-                    }
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="proj-active"
+                    className="flex cursor-pointer items-center justify-between rounded-[12px] border border-border bg-card px-4 py-3"
                   >
-                    <SelectTrigger id="proj-visual">
-                      <SelectValue placeholder="Auto / None" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {VISUAL_THEMES.map((theme) => (
-                        <SelectItem key={theme.value} value={theme.value}>
-                          {theme.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-label-sm text-muted-foreground">
-                    Used when no cover image is uploaded.
-                  </p>
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        id="proj-active"
+                        type="checkbox"
+                        checked={formData.is_active}
+                        onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                        className="h-4 w-4 rounded border-border accent-primary"
+                      />
+                      <div>
+                        <span className="block text-[13.5px] font-medium text-foreground">
+                          Published on Public Portfolio
+                        </span>
+                        <span className="block text-label-sm text-muted-foreground">
+                          Uncheck to keep this project as a private draft (hidden from public pages and API).
+                        </span>
+                      </div>
+                    </div>
+                    <Badge variant={formData.is_active ? 'active' : 'draft'}>
+                      {formData.is_active ? 'Published' : 'Draft'}
+                    </Badge>
+                  </label>
                 </div>
               </div>
             </section>
@@ -777,13 +790,13 @@ export default function ProjectsPage() {
                   type="file"
                   onChange={handleMediaUpload}
                   className="hidden"
-                  accept=".jpg,.jpeg,.png,.webp,.gif,.svg,.mp4,.webm,.mov,.mkv,image/*,video/mp4,video/webm,video/quicktime"
+                  accept={PROJECT_MEDIA_ACCEPT_ATTR}
                   disabled={uploadingMedia}
                 />
               </label>
 
               <p className="text-label-sm text-muted-foreground">
-                Images convert to WebP automatically (max 5MB). Videos max 50MB. First item is used as the project cover.
+                Supported formats: {ALLOWED_MEDIA_LABELS}. Images convert to WebP automatically (max 5MB). Videos max 50MB. First item is used as the project cover.
               </p>
 
               {formData.media.length === 0 && formData.image_url && (
@@ -1093,20 +1106,16 @@ export default function ProjectsPage() {
                               className="h-full w-full object-cover"
                               fallback={
                                 <div className="flex flex-col items-center justify-center gap-1 px-2 text-center text-muted-foreground">
-                                  <Sparkles className="h-4 w-4" strokeWidth={1.5} />
-                                  <span className="text-[11px] font-medium">
-                                    {p.visual_type || 'Auto Artwork'}
-                                  </span>
+                                  <ImageOff className="h-4 w-4" strokeWidth={1.5} />
+                                  <span className="text-[11px] font-medium">No Image</span>
                                 </div>
                               }
                             />
                           )
                         ) : (
                           <div className="flex flex-col items-center justify-center gap-1 px-2 text-center text-muted-foreground">
-                            <Sparkles className="h-4 w-4" strokeWidth={1.5} />
-                            <span className="text-[11px] font-medium">
-                              {p.visual_type || 'Auto Artwork'}
-                            </span>
+                            <ImageOff className="h-4 w-4" strokeWidth={1.5} />
+                            <span className="text-[11px] font-medium">No Image</span>
                           </div>
                         )}
                       </div>
@@ -1119,9 +1128,15 @@ export default function ProjectsPage() {
                               <h2 className="text-[16px] font-semibold text-foreground">
                                 {p.title}
                               </h2>
+                              <Badge variant={p.is_active ? 'active' : 'draft'}>
+                                {p.is_active ? 'Published' : 'Draft'}
+                              </Badge>
                               <Badge variant="secondary">{p.category || 'Full-Stack'}</Badge>
                               {p.year && <Badge variant="outline">{p.year}</Badge>}
-                              {index < 4 && <Badge variant="active">Home Grid</Badge>}
+                              {Boolean(p.is_active) &&
+                                projects.filter((item) => Boolean(item.is_active)).slice(0, 4).some((item) => item.id === p.id) && (
+                                  <Badge variant="active">Home Selected</Badge>
+                                )}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-muted-foreground">
                               {p.role && <span>{p.role}</span>}
@@ -1136,6 +1151,14 @@ export default function ProjectsPage() {
 
                           {/* Row actions */}
                           <div className="flex shrink-0 items-center gap-0.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="mr-1 h-8 rounded-[8px] px-2.5 text-[12px]"
+                              onClick={() => handleToggleActive(p)}
+                            >
+                              {p.is_active ? 'Unpublish' : 'Publish'}
+                            </Button>
                             <Button
                               size="icon"
                               variant="ghost"

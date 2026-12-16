@@ -113,7 +113,7 @@ function ExperiencesContent() {
 
   async function fetchExperiences() {
     try {
-      const res = await fetch('/api/experiences')
+      const res = await fetch('/api/experiences?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setExperiences(Array.isArray(data) ? data : [])
@@ -126,7 +126,7 @@ function ExperiencesContent() {
 
   async function fetchEducation() {
     try {
-      const res = await fetch('/api/education')
+      const res = await fetch('/api/education?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setEducationList(Array.isArray(data) ? data : [])
@@ -170,10 +170,8 @@ function ExperiencesContent() {
       const body = {
         company: expForm.company.trim(),
         position: expForm.position.trim(),
-        position_id: expForm.position.trim(),
         period: expForm.period.trim(),
         description: expForm.description.trim(),
-        description_id: expForm.description.trim(),
         sort_order: editingExp ? editingExp.sort_order : experiences.length,
         is_active: editingExp ? editingExp.is_active : 1,
       }
@@ -241,10 +239,8 @@ function ExperiencesContent() {
       const body = {
         institution: eduForm.institution.trim(),
         degree: eduForm.degree.trim(),
-        degree_id: eduForm.degree.trim(),
         period: eduForm.period.trim(),
         description: eduForm.description.trim(),
-        description_id: eduForm.description.trim(),
         sort_order: editingEdu ? editingEdu.sort_order : educationList.length,
         is_active: editingEdu ? editingEdu.is_active : 1,
       }

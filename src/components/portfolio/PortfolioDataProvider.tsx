@@ -5,8 +5,14 @@ import { usePortfolioData, type LivePortfolioData } from "./usePortfolioData";
 
 const PortfolioDataContext = createContext<LivePortfolioData | null>(null);
 
-export function PortfolioDataProvider({ children }: { children: React.ReactNode }) {
-  const data = usePortfolioData();
+export function PortfolioDataProvider({
+  children,
+  initialData,
+}: {
+  children: React.ReactNode;
+  initialData?: LivePortfolioData;
+}) {
+  const data = usePortfolioData(initialData);
   return (
     <PortfolioDataContext.Provider value={data}>
       {children}

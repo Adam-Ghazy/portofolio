@@ -1,26 +1,27 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   DEV_ROLES_CYCLE,
   type JournalArticle,
-  type ProcessStep,
   type ProjectItem,
-  type ServiceItem,
   type PortfolioPage,
 } from "./data";
 import type {
   PortfolioExperience,
+  PortfolioLoadStatus,
   PortfolioProfile,
   SectionCopy,
 } from "./usePortfolioData";
+import { getNoteHref, getProjectHref } from "./routes";
 import {
   RadialButton,
+  RadialLink,
   Reveal,
   ScrollWordReveal,
   SmartGuides,
 } from "./Primitives";
-import { ProcessVisual, ServiceVisual } from "./Visuals";
 import { NoteCoverMedia, PortraitMedia, ProjectCoverMedia } from "./Media";
 
 interface HomeViewProps {
@@ -28,14 +29,11 @@ interface HomeViewProps {
   sectionCopy: SectionCopy;
   projects: ProjectItem[];
   experiences: PortfolioExperience[];
-  services: ServiceItem[];
-  processSteps: ProcessStep[];
   notes: JournalArticle[];
   coreStack: string[];
+  status?: PortfolioLoadStatus;
+  error?: string | null;
   onNavigate: (page: PortfolioPage) => void;
-  onNavigateHref?: (href: string) => void;
-  onOpenProject: (project: ProjectItem) => void;
-  onOpenNote: (note: JournalArticle) => void;
 }
 
 function useTypewriter(words: string[]) {
@@ -221,71 +219,30 @@ function ResizableDevFrame({
 }
 
 /* ==========================================================================
-   CI/CD Pipeline Noodle Connector (Desktop)
-   ========================================================================== */
-function PipelineNoodle({ direction, label }: { direction: "ltr" | "rtl"; label: string }) {
-  const path =
-    direction === "ltr"
-      ? "M 18 16 C 250 16, 340 24, 340 90"
-      : "M 340 16 C 108 16, 18 24, 18 90";
-
-  const startX = direction === "ltr" ? 18 : 340;
-  const endX = direction === "ltr" ? 340 : 18;
-
-  return (
-    <div className="relative hidden lg:flex justify-center -my-3 pointer-events-none select-none z-10">
-      <svg width="360" height="104" viewBox="0 0 360 104" fill="none" className="overflow-visible">
-        <path d={path} stroke="#0a0a0a" strokeWidth="1.25" fill="none" />
-        <circle cx={startX} cy="16" r="4.5" fill="#ffffff" stroke="#0a0a0a" strokeWidth="1.5" />
-        <text
-          x={direction === "ltr" ? 38 : 254}
-          y="10"
-          fill="#605f5f"
-          fontSize="11"
-          fontFamily="Geist, sans-serif"
-          fontWeight="500"
-        >
-          {label}
-        </text>
-        <path
-          d={`M ${endX - 5} 84 L ${endX} 92 L ${endX + 5} 84`}
-          stroke="#0a0a0a"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <circle r="4.5" fill="#d6ff3f" stroke="#0a0a0a" strokeWidth="1.3">
-          <animateMotion dur="2.5s" repeatCount="indefinite" path={path} />
-        </circle>
-      </svg>
-    </div>
-  );
-}
-
-/* ==========================================================================
    Main Developer Home View
+   Order: Hero -> Selected projects -> About Me -> Experience -> Engineering notes (if ready) -> Footer
    ========================================================================== */
 export function HomeView({
   profile,
   sectionCopy,
   projects,
   experiences,
-  services,
-  processSteps,
   notes,
   coreStack,
+  status = "ready",
+  error = null,
   onNavigate,
-  onNavigateHref,
-  onOpenProject,
-  onOpenNote,
 }: HomeViewProps) {
   const typedRole = useTypewriter(profile.heroRoles);
   const displayName = profile.fullName.split(" ").slice(0, 2).join(" ");
 
+  const workExperiences = experiences.filter((item) => item.type === "work");
+  const featuredNotes = notes.filter((article) => article.featured).slice(0, 2);
+  const aboutSummary = profile.aboutStatement || profile.aboutBioParagraphs[0] || "";
+
   return (
     <div>
-      {/* 1. HERO SECTION */}
+      {/* 1. HERO SECTION (Typewriter, copy, CTAs, portrait untouched; only Core tech stack follows CMS strictly) */}
       <section className="portfolio-container pf-hero pt-3 pb-6 lg:pt-2 lg:pb-6">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
           {/* Left Column */}
@@ -318,19 +275,21 @@ export function HomeView({
               </RadialButton>
             </div>
 
-            {/* Core Stack Strip (Clean Editorial Typography) */}
-            <div className="mt-10 pt-5 border-t border-[#0a0a0a]/8">
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
-                Core tech stack
-              </p>
-              <div className="mt-3.5 flex flex-wrap items-center gap-x-7 gap-y-2.5 text-[15px] font-semibold tracking-[-0.025em] text-[#605f5f]">
-                {coreStack.map((tech) => (
-                  <span key={tech} className="opacity-75 hover:opacity-100 transition-opacity">
-                    {tech}
-                  </span>
-                ))}
+            {/* Core Stack Strip (CMS-driven active skills with show_in_hero enabled; hidden completely when empty) */}
+            {coreStack.length > 0 && (
+              <div className="mt-10 pt-5 border-t border-[#0a0a0a]/8 max-w-full">
+                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#595959]">
+                  Core tech stack
+                </p>
+                <div className="mt-3.5 flex max-w-full flex-wrap items-center gap-x-5 gap-y-2.5 sm:gap-x-7 text-[15px] font-semibold tracking-[-0.025em] text-[#525252]">
+                  {coreStack.map((tech) => (
+                    <span key={tech} className="break-words">
+                      {tech}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Right Column: Resizable Developer Frame */}
@@ -344,163 +303,181 @@ export function HomeView({
         </div>
       </section>
 
-      {/* 2. PROJECT */}
+      {/* Data Load Error Notice */}
+      {status === "error" && (
+        <section className="portfolio-container py-6" role="alert">
+          <div className="rounded-[16px] border border-[#b42b2b]/25 bg-white px-6 py-5 text-[14px] text-[#8f2020]">
+            {error || "Portfolio content could not be loaded right now. Please try again later."}
+          </div>
+        </section>
+      )}
+
+      {/* 2. SELECTED PROJECTS */}
       <section className="portfolio-container py-10 lg:py-14">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              Project
+              Selected projects
             </h2>
-            <RadialButton variant="outline" onClick={() => onNavigate("work")}>
+            <RadialLink variant="outline" href="/projects">
               All projects
-            </RadialButton>
+            </RadialLink>
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-7 gap-y-10">
-          {projects.slice(0, 4).map((project, idx) => (
-            <Reveal key={project.id} delay={idx * 70}>
-              <article onClick={() => onOpenProject(project)} className="group cursor-pointer">
-                <div
-                  data-pf-select={`# Project / ${project.title}`}
-                  className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
-                >
-                  <div
-                    className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
-                    style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
+        {status === "loading" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-7 gap-y-10" aria-busy="true">
+            {[0, 1].map((slot) => (
+              <div key={slot} className="space-y-4">
+                <div className="aspect-[4/3] w-full rounded-[16px] bg-[#e6e6e4] animate-pulse" />
+                <div className="h-6 w-2/3 rounded bg-[#e6e6e4] animate-pulse" />
+                <div className="h-4 w-full rounded bg-[#e6e6e4] animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : status === "error" ? (
+          <p className="text-[15px] text-[#595959]">
+            Projects are temporarily unavailable.
+          </p>
+        ) : projects.length === 0 ? (
+          <p className="text-[15px] text-[#595959]">
+            No published projects yet.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-7 gap-y-10">
+            {projects.slice(0, 4).map((project, idx) => (
+              <Reveal key={project.id} delay={idx * 70}>
+                <article className="group">
+                  <Link
+                    href={getProjectHref(project)}
+                    className="block no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a] rounded-[16px]"
                   >
-                    <ProjectCoverMedia project={project} />
-                  </div>
-                </div>
-                <div className="mt-4 flex items-baseline justify-between gap-4">
-                  <h3 className="text-[20px] font-semibold tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
-                    {project.title}
-                  </h3>
-                  <span className="text-[13px] text-[#8a8a8a] pf-tabular">
-                    {[project.category, project.year].filter(Boolean).join(", ")}
-                  </span>
-                </div>
-                {project.summary && (
-                  <p className="mt-1.5 text-[14px] leading-[1.5] text-[#605f5f]">
-                    {project.summary}
-                  </p>
-                )}
-                {project.stack.length > 0 && (
-                  <p className="mt-2 text-[12px] text-[#8a8a8a]">
-                    {project.stack.join(", ")}
-                  </p>
-                )}
-              </article>
-            </Reveal>
-          ))}
-        </div>
+                    <div
+                      data-pf-select={`# Project / ${project.title}`}
+                      className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
+                    >
+                      <div
+                        className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
+                        style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
+                      >
+                        <ProjectCoverMedia project={project} />
+                      </div>
+                    </div>
+                    <div className="mt-4 flex items-baseline justify-between gap-4">
+                      <h3 className="text-[20px] font-semibold tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
+                        {project.title}
+                      </h3>
+                      <span className="text-[13px] text-[#595959] pf-tabular shrink-0">
+                        {[project.category, project.year].filter(Boolean).join(", ")}
+                      </span>
+                    </div>
+                    {project.summary && (
+                      <p className="mt-1.5 text-[14px] leading-[1.5] text-[#525252]">
+                        {project.summary}
+                      </p>
+                    )}
+                    {project.stack.length > 0 && (
+                      <p className="mt-2 text-[12px] text-[#595959]">
+                        {project.stack.join(", ")}
+                      </p>
+                    )}
+                  </Link>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* 3. ABOUT PREVIEW BAND (Bold Polaroid + Statement + Stacked Focus & CTA) */}
-      <section className="portfolio-container py-8 lg:py-12">
-        <Reveal>
-          <div className="rounded-[24px] bg-[#ececec] px-7 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
-            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16 lg:items-center">
-              {/* Giant Tilted Acid-Lime Duotone Polaroid (editorial polaroid scale) */}
-              <div className="lg:col-span-5 flex justify-center">
-                <div
-                  data-pf-select={`# Polaroid / ${profile.firstName}`}
-                  className="group w-full max-w-[420px] xl:max-w-[470px] bg-white p-4 pb-6 sm:p-5 sm:pb-8 shadow-[0_36px_70px_-28px_rgba(0,0,0,0.42)] -rotate-[2.5deg] hover:rotate-0 transition-transform duration-700"
-                  style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
-                >
-                  <div className="relative aspect-[4/4.7] w-full overflow-hidden bg-[#dcdcdc]">
-                    <PortraitMedia
-                      photoUrl={profile.photoUrl}
-                      fullName={profile.fullName}
-                      role={profile.role}
-                      variant="polaroid"
-                      className="h-full w-full object-cover object-top scale-110"
-                    />
-                  </div>
-                  <div className="mt-5">
-                    <p className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.03em] text-[#0a0a0a]">
-                      {profile.fullName}
-                    </p>
-                    <p className="mt-0.5 text-[13px] text-[#8a8a8a]">
-                      {profile.role}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Statement -> Stack Row -> Left-Aligned CTA */}
-              <div className="lg:col-span-7">
-                <ScrollWordReveal text={profile.aboutStatement} />
-
-                <div className="mt-9">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
-                    Main stack
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[15px] font-semibold tracking-[-0.02em] text-[#605f5f]">
-                    {coreStack.slice(0, 5).map((item) => (
-                      <span key={item}>{item}</span>
-                    ))}
+      {/* 3. ABOUT ME (Concise bio without duplicated Main stack) */}
+      {aboutSummary && (
+        <section className="portfolio-container py-8 lg:py-12">
+          <Reveal>
+            <div className="rounded-[24px] bg-[#ececec] px-7 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
+              <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16 lg:items-center">
+                {/* Polaroid Portrait */}
+                <div className="lg:col-span-5 flex justify-center">
+                  <div
+                    data-pf-select={`# Polaroid / ${profile.firstName}`}
+                    className="group w-full max-w-[420px] xl:max-w-[470px] bg-white p-4 pb-6 sm:p-5 sm:pb-8 shadow-[0_36px_70px_-28px_rgba(0,0,0,0.42)] -rotate-[2.5deg] hover:rotate-0 transition-transform duration-700"
+                    style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
+                  >
+                    <div className="relative aspect-[4/4.7] w-full overflow-hidden bg-[#dcdcdc]">
+                      <PortraitMedia
+                        photoUrl={profile.photoUrl}
+                        fullName={profile.fullName}
+                        role={profile.role}
+                        variant="polaroid"
+                        className="h-full w-full object-cover object-top scale-110"
+                      />
+                    </div>
+                    <div className="mt-5">
+                      <p className="text-[20px] sm:text-[22px] font-semibold tracking-[-0.03em] text-[#0a0a0a]">
+                        {profile.fullName}
+                      </p>
+                      {profile.role && (
+                        <p className="mt-0.5 text-[13px] text-[#595959]">{profile.role}</p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-8">
-                  <RadialButton variant="solid" onClick={() => onNavigate("about")}>
-                    More about me
-                  </RadialButton>
+                {/* Right Column: Concise Bio Statement & CTA */}
+                <div className="lg:col-span-7">
+                  <h2 className="mb-4 text-[11px] font-medium uppercase tracking-[0.12em] text-[#595959]">
+                    {profile.aboutHeading}
+                  </h2>
+                  <ScrollWordReveal text={aboutSummary} />
+
+                  <div className="mt-8">
+                    <RadialLink variant="solid" href="/about">
+                      More about me
+                    </RadialLink>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </Reveal>
-      </section>
+          </Reveal>
+        </section>
+      )}
 
-      {/* 3B. EXPERIENCE & EDUCATION (Compact Editorial Timeline) */}
-      {experiences.length > 0 && (
+      {/* 4. EXPERIENCE (Work experience highlight; education lives on /about#experience) */}
+      {workExperiences.length > 0 && (
         <section className="portfolio-container py-10 lg:py-14">
           <Reveal>
             <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
               <div className="max-w-[600px]">
                 <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-                  {sectionCopy.experienceTitle}
+                  Experience
                 </h2>
                 {sectionCopy.experienceSubtitle && (
-                  <p className="mt-4 text-[16px] leading-[1.55] text-[#605f5f]">
+                  <p className="mt-4 text-[16px] leading-[1.55] text-[#525252]">
                     {sectionCopy.experienceSubtitle}
                   </p>
                 )}
               </div>
-              <RadialButton
-                variant="outline"
-                onClick={() =>
-                  onNavigateHref ? onNavigateHref("/about#experience") : onNavigate("about")
-                }
-              >
-                Full background
-              </RadialButton>
+              <RadialLink variant="outline" href="/about#experience">
+                View experience &amp; education
+              </RadialLink>
             </div>
           </Reveal>
 
           <div className="divide-y divide-[#0a0a0a]/10 border-y border-[#0a0a0a]/10">
-            {experiences.slice(0, 3).map((item, idx) => (
+            {workExperiences.map((item, idx) => (
               <Reveal key={`${item.company}-${item.role}-${idx}`} delay={idx * 60}>
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-7 items-baseline">
                   <div className="md:col-span-3 flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-[12px] text-[#8a8a8a]">
+                    <span className="font-mono text-[12px] text-[#595959]">
                       {item.period}
                     </span>
-                    {item.type && (
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#0a0a0a] border border-[#0a0a0a]/10">
-                        {item.type === "work" ? "Experience" : "Education"}
-                      </span>
-                    )}
                   </div>
                   <div className="md:col-span-4">
-                    <p className="text-[18px] font-semibold tracking-[-0.02em] text-[#0a0a0a]">
+                    <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-[#0a0a0a]">
                       {item.role}
-                    </p>
-                    <p className="mt-0.5 text-[14px] text-[#605f5f]">{item.company}</p>
+                    </h3>
+                    <p className="mt-0.5 text-[14px] text-[#525252]">{item.company}</p>
                   </div>
-                  <p className="md:col-span-5 text-[14px] leading-[1.6] text-[#605f5f]">
+                  <p className="md:col-span-5 text-[14px] leading-[1.6] text-[#525252]">
                     {item.detail}
                   </p>
                 </div>
@@ -510,152 +487,65 @@ export function HomeView({
         </section>
       )}
 
-      {/* 4. AREAS OF FOCUS (4-Col Full-Bleed Hover) */}
-      <section className="portfolio-container py-10 lg:py-14">
-        <Reveal>
-          <div className="max-w-[590px] mb-8 lg:mb-10">
-            <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              {sectionCopy.servicesTitle}
-            </h2>
-            <p className="mt-4 text-[16px] leading-[1.55] text-[#605f5f]">
-              {sectionCopy.servicesSubtitle}
-            </p>
-          </div>
-        </Reveal>
+      {/* 5. ENGINEERING NOTES PREVIEW (Editorial selection: 1-2 featured notes only; hidden if none ready) */}
+      {featuredNotes.length > 0 && (
+        <section className="portfolio-container py-10 lg:py-14">
+          <Reveal>
+            <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
+              <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
+                {sectionCopy.notesTitle}
+              </h2>
+              <RadialLink variant="outline" href="/notes">
+                All notes
+              </RadialLink>
+            </div>
+          </Reveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-          {services.map((service, idx) => (
-            <Reveal key={service.id} delay={idx * 65}>
-              <div
-                data-pf-select={service.layerName}
-                onClick={() => onNavigate("work")}
-                className="pf-service-card rounded-[16px]"
-              >
-                <div className="pf-service-media">
-                  <ServiceVisual theme={service.visualTheme} />
-                  <div className="pf-service-scrim" />
-                </div>
-
-                <div className="pf-service-content">
-                  <h3 className="pf-service-title text-[20px] font-semibold tracking-[-0.03em]">
-                    {service.title}
-                  </h3>
-                  <p className="pf-service-desc mt-2.5 text-[13px] leading-[1.5]">
-                    {service.description}
-                  </p>
-                  {service.timeline && (
-                    <span className="pf-service-pill mt-5 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-medium">
-                      {service.timeline}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. ENGINEERING WORKFLOW (Zig-Zag + Animated Pipeline Noodles) */}
-      <section className="portfolio-container py-10 lg:py-14">
-        <Reveal>
-          <div className="max-w-[600px] mb-10 lg:mb-12">
-            <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              {sectionCopy.processTitle}
-            </h2>
-            <p className="mt-4 text-[16px] leading-[1.55] text-[#605f5f]">
-              {sectionCopy.processSubtitle}
-            </p>
-          </div>
-        </Reveal>
-
-        <div className="space-y-8 lg:space-y-0">
-          {processSteps.map((step, idx) => (
-            <React.Fragment key={step.id || `${step.num}-${idx}`}>
-              <Reveal delay={idx * 70}>
-                <div
-                  className={`flex ${step.align === "right" ? "lg:justify-end" : "lg:justify-start"}`}
-                >
-                  <div
-                    data-pf-select={`# Step ${step.num} / ${step.phase}`}
-                    className="grid w-full max-w-[740px] grid-cols-1 sm:grid-cols-2 overflow-hidden bg-white shadow-[0_12px_36px_-24px_rgba(0,0,0,0.2)]"
+          <div
+            className={`grid grid-cols-1 gap-7 ${
+              featuredNotes.length === 1 ? "md:grid-cols-1 max-w-[760px]" : "md:grid-cols-2"
+            }`}
+          >
+            {featuredNotes.map((article, idx) => (
+              <Reveal key={article.id} delay={idx * 70}>
+                <article className="group">
+                  <Link
+                    href={getNoteHref(article)}
+                    className="block no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0a0a0a] rounded-[14px]"
                   >
-                    <div className="flex flex-col justify-between p-7 sm:p-8 min-h-[250px]">
-                      <span className="text-[11px] font-medium tracking-[0.14em] text-[#8a8a8a]">
-                        {[step.num, step.phase].filter(Boolean).join(" / ")}
-                      </span>
-                      <div className="mt-8">
-                        <h3 className="text-[22px] font-semibold leading-[1.2] tracking-[-0.03em] text-[#0a0a0a]">
-                          {step.title}
-                        </h3>
-                        <p className="mt-3 text-[14px] leading-[1.55] text-[#605f5f]">
-                          {step.description}
-                        </p>
+                    <div
+                      data-pf-select={`# Note / ${article.category}`}
+                      className="aspect-[16/10] w-full overflow-hidden rounded-[14px] bg-[#ececec]"
+                    >
+                      <div
+                        className="h-full w-full transition-transform duration-700 group-hover:scale-[1.04]"
+                        style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
+                      >
+                        <NoteCoverMedia article={article} />
                       </div>
                     </div>
-                    <ProcessVisual theme={step.visualTheme} />
-                  </div>
-                </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5 text-[12px] text-[#595959]">
+                      <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#0a0a0a] border border-[#0a0a0a]/10">
+                        {article.category}
+                      </span>
+                      {article.date && <span>{article.date}</span>}
+                      {article.readTime && <span>{article.readTime}</span>}
+                    </div>
+                    <h3 className="mt-3 text-[20px] font-semibold leading-[1.25] tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
+                      {article.title}
+                    </h3>
+                    {article.excerpt && (
+                      <p className="mt-2 line-clamp-2 text-[14px] leading-[1.55] text-[#525252]">
+                        {article.excerpt}
+                      </p>
+                    )}
+                  </Link>
+                </article>
               </Reveal>
-
-              {idx < processSteps.length - 1 && (
-                <PipelineNoodle
-                  direction={step.align === "left" ? "ltr" : "rtl"}
-                  label={step.triggerLabel}
-                />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. ENGINEERING NOTES PREVIEW */}
-      <section className="portfolio-container py-10 lg:py-14">
-        <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
-            <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              {sectionCopy.notesTitle}
-            </h2>
-            <RadialButton variant="outline" onClick={() => onNavigate("journal")}>
-              All notes
-            </RadialButton>
+            ))}
           </div>
-        </Reveal>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-          {notes.slice(0, 3).map((article, idx) => (
-            <Reveal key={article.id} delay={idx * 70}>
-              <article onClick={() => onOpenNote(article)} className="group cursor-pointer">
-                <div
-                  data-pf-select={`# Note / ${article.category}`}
-                  className="aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-[#ececec]"
-                >
-                  <div
-                    className="h-full w-full transition-transform duration-700 group-hover:scale-[1.04]"
-                    style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
-                  >
-                    <NoteCoverMedia article={article} />
-                  </div>
-                </div>
-                <div className="mt-4 flex items-center gap-2.5 text-[12px] text-[#8a8a8a]">
-                  <span className="rounded-full bg-white px-2.5 py-0.5 font-medium text-[#0a0a0a] border border-[#0a0a0a]/10">
-                    {article.category}
-                  </span>
-                  {article.date && <span>{article.date}</span>}
-                  {article.readTime && <span>{article.readTime}</span>}
-                </div>
-                <h3 className="mt-3 text-[20px] font-semibold leading-[1.25] tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
-                  {article.title}
-                </h3>
-                {article.excerpt && (
-                  <p className="mt-2 line-clamp-2 text-[14px] leading-[1.55] text-[#605f5f]">
-                    {article.excerpt}
-                  </p>
-                )}
-              </article>
-            </Reveal>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

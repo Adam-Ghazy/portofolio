@@ -39,6 +39,7 @@ const emptyForm = {
   badge: '',
   description: '',
   show_in_hero: true,
+  is_active: true,
 }
 
 function deriveBadge(title: string): string {
@@ -72,7 +73,7 @@ export default function SkillsPage() {
 
   async function fetchSkills() {
     try {
-      const res = await fetch('/api/skills')
+      const res = await fetch('/api/skills?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setSkills(Array.isArray(data) ? data : [])
@@ -96,6 +97,7 @@ export default function SkillsPage() {
       badge: skill.badge ?? '',
       description: skill.description ?? '',
       show_in_hero: Boolean(skill.show_in_hero),
+      is_active: Boolean(skill.is_active),
     })
     setFormOpen(true)
   }
@@ -120,11 +122,9 @@ export default function SkillsPage() {
         title,
         badge,
         description,
-        description_id: description,
-        icon: '',
         show_in_hero: formData.show_in_hero ? 1 : 0,
         sort_order: editing ? editing.sort_order : skills.length,
-        is_active: editing ? editing.is_active : 1,
+        is_active: formData.is_active ? 1 : 0,
       }
 
       const res = await fetch(url, {
@@ -157,7 +157,7 @@ export default function SkillsPage() {
     }
   }
 
-  const heroCount = skills.filter((s) => Boolean(s.show_in_hero)).length
+  const heroCount = skills.filter((s) => Boolean(s.is_active) && Boolean(s.show_in_hero)).length
 
   return (
     <AdminShell>
@@ -207,7 +207,8 @@ export default function SkillsPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-headline-sm text-foreground">{skill.title}</p>
-                            {Boolean(skill.show_in_hero) && (
+                            {!skill.is_active && <Badge variant="draft">Inactive</Badge>}
+                            {Boolean(skill.is_active) && Boolean(skill.show_in_hero) && (
                               <Badge variant="active">Hero Stack</Badge>
                             )}
                           </div>
@@ -328,6 +329,27 @@ export default function SkillsPage() {
                 rows={3}
               />
             </div>
+
+            <label
+              htmlFor="skill-active"
+              className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-border bg-muted/30 p-3.5 transition-colors hover:bg-muted/50"
+            >
+              <input
+                id="skill-active"
+                type="checkbox"
+                checked={formData.is_active}
+                onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                className="mt-0.5 h-4 w-4 rounded border-input accent-[#0a0a0a] dark:accent-[#d6ff3f]"
+              />
+              <div className="space-y-0.5">
+                <span className="block text-[13.5px] font-medium text-foreground">
+                  Active on Public Site
+                </span>
+                <span className="block text-[12px] text-muted-foreground">
+                  Uncheck to hide this skill from both the Hero Core Stack and About Tech Stack.
+                </span>
+              </div>
+            </label>
 
             <label
               htmlFor="skill-hero"

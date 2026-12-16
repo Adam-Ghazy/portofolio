@@ -3,12 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ImageOff } from "lucide-react";
 import { SafeImage } from "@/components/ui/safe-image";
+import { isVideoUrl } from "@/lib/media-formats";
 import type { JournalArticle, ProjectItem, ProjectMediaItem } from "./data";
 import { JournalVisual, PortraitVisual } from "./Visuals";
 
-export function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
-}
+export { isVideoUrl };
 
 export function ProjectCoverMedia({ project }: { project: ProjectItem }) {
   const src = project.imageUrl?.trim() || "";
@@ -41,7 +40,7 @@ export function ProjectCoverMedia({ project }: { project: ProjectItem }) {
               "radial-gradient(circle at 22% 20%, rgba(214,255,63,0.18), transparent 46%), radial-gradient(circle at 80% 85%, rgba(92,130,255,0.2), transparent 50%)",
           }}
         >
-          <div className="flex h-32 w-48 flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-[#171a21]/95 text-white/70 shadow-xl sm:h-36 sm:w-56">
+          <div className="flex h-32 w-48 flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-[#171a21]/95 text-white/75 shadow-xl sm:h-36 sm:w-56">
             <ImageOff aria-hidden="true" className="h-8 w-8" strokeWidth={1.3} />
             <span className="text-sm font-medium">No Image</span>
           </div>
@@ -74,14 +73,14 @@ export function GalleryMediaAsset({
   const [videoFailedSrc, setVideoFailedSrc] = useState<string | null>(null);
 
   const fallback = (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#ececec] p-6 text-center text-[#605f5f]">
-      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#0a0a0a]/10 bg-white text-[#8a8a8a]">
-        <ImageOff className="h-5 w-5" strokeWidth={1.6} />
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#ececec] p-6 text-center text-[#525252]">
+      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#0a0a0a]/10 bg-white text-[#595959]">
+        <ImageOff className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
       </div>
       <p className="text-[13px] font-medium text-[#0a0a0a]">
         {item.caption || "Preview unavailable"}
       </p>
-      <p className="font-mono text-[11px] text-[#8a8a8a]">media_not_found</p>
+      <p className="font-mono text-[11px] text-[#595959]">media_not_found</p>
     </div>
   );
 

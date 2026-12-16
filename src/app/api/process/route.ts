@@ -1,21 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
-
-function publicCacheHeaders(request: NextRequest) {
-  return {
-    'Cache-Control':
-      request.cookies.has('admin_token') || request.headers.has('authorization')
-        ? 'private, no-store'
-        : 'public, s-maxage=300, stale-while-revalidate=600',
-    Vary: 'Cookie, Authorization',
-  };
-}
+import { contentCacheHeaders, PRIVATE_NO_STORE_HEADERS } from '@/lib/http-cache';
 
 export async function GET(request: NextRequest) {
   const db = getDb();
-  const includeInactive =
-    request.nextUrl.searchParams.get('all') === '1' && Boolean(requireAuth(request));
+  const isAdmin = Boolean(requireAuth(request));
+  const includeInactive = request.nextUrl.searchParams.get('all') === '1' && isAdmin;
   const items = db
     .prepare(
       includeInactive
@@ -24,12 +15,14 @@ export async function GET(request: NextRequest) {
     )
     .all();
 
-  return NextResponse.json(items, { headers: publicCacheHeaders(request) });
+  return NextResponse.json(items, { headers: contentCacheHeaders(request, includeInactive) });
 }
 
 export async function POST(request: NextRequest) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const body = await request.json();
@@ -37,7 +30,10 @@ export async function POST(request: NextRequest) {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const phase = typeof body.phase === 'string' ? body.phase.trim() : '';
   if (!title || !phase) {
-    return NextResponse.json({ error: 'Title and phase are required' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Title and phase are required' },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
 
   const countRow = db.prepare('SELECT COUNT(*) as c FROM process_steps').get() as { c: number };
@@ -51,7 +47,7 @@ export async function POST(request: NextRequest) {
       ? body.visual_theme.trim()
       : 'architecture';
   const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : countRow.c + 1;
-  const isActive = body.is_active ?? 1;
+  const isActive = body.is_active === undefined ? 1 : body.is_active ? 1 : 0;
 
   const result = db
     .prepare(
@@ -60,22 +56,29 @@ export async function POST(request: NextRequest) {
     )
     .run(num, phase, triggerLabel, title, description, align, visualTheme, sortOrder, isActive);
 
-  return NextResponse.json({ id: result.lastInsertRowid });
+  return NextResponse.json({ id: result.lastInsertRowid }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function PUT(request: NextRequest) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const body = await request.json();
   const { id } = body;
-  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+  if (!id) {
+    return NextResponse.json({ error: 'id required' }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const phase = typeof body.phase === 'string' ? body.phase.trim() : '';
   if (!title || !phase) {
-    return NextResponse.json({ error: 'Title and phase are required' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Title and phase are required' },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
 
   const num = typeof body.num === 'string' && body.num.trim() ? body.num.trim() : '01';
@@ -86,27 +89,37 @@ export async function PUT(request: NextRequest) {
     typeof body.visual_theme === 'string' && body.visual_theme.trim()
       ? body.visual_theme.trim()
       : 'architecture';
-  const sortOrder = body.sort_order ?? 0;
-  const isActive = body.is_active ?? 1;
+  const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : 0;
+  const isActive = body.is_active === undefined ? 1 : body.is_active ? 1 : 0;
 
-  db.prepare(
-    `UPDATE process_steps
-     SET num=?, phase=?, trigger_label=?, title=?, description=?, align=?, visual_theme=?, sort_order=?, is_active=?, updated_at=CURRENT_TIMESTAMP
-     WHERE id=?`
-  ).run(num, phase, triggerLabel, title, description, align, visualTheme, sortOrder, isActive, id);
+  const res = db
+    .prepare(
+      `UPDATE process_steps
+       SET num=?, phase=?, trigger_label=?, title=?, description=?, align=?, visual_theme=?, sort_order=?, is_active=?, updated_at=CURRENT_TIMESTAMP
+       WHERE id=?`
+    )
+    .run(num, phase, triggerLabel, title, description, align, visualTheme, sortOrder, isActive, id);
 
-  return NextResponse.json({ success: true });
+  if (res.changes === 0) {
+    return NextResponse.json({ error: 'Process step not found' }, { status: 404, headers: PRIVATE_NO_STORE_HEADERS });
+  }
+
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function DELETE(request: NextRequest) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');
-  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+  if (!id) {
+    return NextResponse.json({ error: 'id required' }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   db.prepare('DELETE FROM process_steps WHERE id = ?').run(id);
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }

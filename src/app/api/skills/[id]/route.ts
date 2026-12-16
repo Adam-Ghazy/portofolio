@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
+import { PRIVATE_NO_STORE_HEADERS } from '@/lib/http-cache';
+
+function normalizeBoolFlag(value: unknown, fallback: number): number {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  return Number(value) ? 1 : 0;
+}
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const { id } = await params;
@@ -15,27 +24,28 @@ export async function PUT(
 
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   if (!title) {
-    return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+    return NextResponse.json({ error: 'Title is required' }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
   }
 
-  const description = typeof body.description === 'string' ? body.description : '';
-  const descriptionId =
-    typeof body.description_id === 'string' && body.description_id
-      ? body.description_id
-      : description;
-  const icon = typeof body.icon === 'string' ? body.icon : '';
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
   const badge = typeof body.badge === 'string' ? body.badge.trim() : '';
-  const showInHero = body.show_in_hero === undefined ? 1 : body.show_in_hero ? 1 : 0;
-  const sortOrder = body.sort_order ?? 0;
-  const isActive = body.is_active ?? 1;
+  const showInHero = normalizeBoolFlag(body.show_in_hero, 1);
+  const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : 0;
+  const isActive = normalizeBoolFlag(body.is_active, 1);
 
-  db.prepare(
-    `UPDATE skills
-     SET title=?, description=?, description_id=?, icon=?, badge=?, show_in_hero=?, sort_order=?, is_active=?
-     WHERE id=?`
-  ).run(title, description, descriptionId, icon, badge, showInHero, sortOrder, isActive, id);
+  const res = db
+    .prepare(
+      `UPDATE skills
+       SET title=?, description=?, badge=?, show_in_hero=?, sort_order=?, is_active=?
+       WHERE id=?`
+    )
+    .run(title, description, badge, showInHero, sortOrder, isActive, id);
 
-  return NextResponse.json({ success: true });
+  if (res.changes === 0) {
+    return NextResponse.json({ error: 'Skill not found' }, { status: 404, headers: PRIVATE_NO_STORE_HEADERS });
+  }
+
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function DELETE(
@@ -43,11 +53,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const { id } = await params;
 
   db.prepare('DELETE FROM skills WHERE id = ?').run(id);
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }

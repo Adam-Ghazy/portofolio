@@ -1,16 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import getDb from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
+import { contentCacheHeaders, PRIVATE_NO_STORE_HEADERS } from '@/lib/http-cache';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const db = getDb();
+  const isAdmin = Boolean(requireAuth(request));
   const { id } = await params;
-  const item = db.prepare('SELECT * FROM process_steps WHERE id = ?').get(id);
-  if (!item) return NextResponse.json({ error: 'Process step not found' }, { status: 404 });
-  return NextResponse.json(item);
+  const item = db
+    .prepare(
+      isAdmin
+        ? 'SELECT * FROM process_steps WHERE id = ?'
+        : 'SELECT * FROM process_steps WHERE id = ? AND is_active = 1'
+    )
+    .get(id);
+  if (!item) {
+    return NextResponse.json(
+      { error: 'Process step not found' },
+      { status: 404, headers: contentCacheHeaders(request, isAdmin) }
+    );
+  }
+  return NextResponse.json(item, { headers: contentCacheHeaders(request, isAdmin) });
 }
 
 export async function PUT(
@@ -18,7 +31,9 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const { id } = await params;
@@ -27,7 +42,10 @@ export async function PUT(
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const phase = typeof body.phase === 'string' ? body.phase.trim() : '';
   if (!title || !phase) {
-    return NextResponse.json({ error: 'Title and phase are required' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Title and phase are required' },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
   }
 
   const num = typeof body.num === 'string' && body.num.trim() ? body.num.trim() : '01';
@@ -38,16 +56,22 @@ export async function PUT(
     typeof body.visual_theme === 'string' && body.visual_theme.trim()
       ? body.visual_theme.trim()
       : 'architecture';
-  const sortOrder = body.sort_order ?? 0;
-  const isActive = body.is_active ?? 1;
+  const sortOrder = typeof body.sort_order === 'number' ? body.sort_order : 0;
+  const isActive = body.is_active === undefined ? 1 : body.is_active ? 1 : 0;
 
-  db.prepare(
-    `UPDATE process_steps
-     SET num=?, phase=?, trigger_label=?, title=?, description=?, align=?, visual_theme=?, sort_order=?, is_active=?, updated_at=CURRENT_TIMESTAMP
-     WHERE id=?`
-  ).run(num, phase, triggerLabel, title, description, align, visualTheme, sortOrder, isActive, id);
+  const res = db
+    .prepare(
+      `UPDATE process_steps
+       SET num=?, phase=?, trigger_label=?, title=?, description=?, align=?, visual_theme=?, sort_order=?, is_active=?, updated_at=CURRENT_TIMESTAMP
+       WHERE id=?`
+    )
+    .run(num, phase, triggerLabel, title, description, align, visualTheme, sortOrder, isActive, id);
 
-  return NextResponse.json({ success: true });
+  if (res.changes === 0) {
+    return NextResponse.json({ error: 'Process step not found' }, { status: 404, headers: PRIVATE_NO_STORE_HEADERS });
+  }
+
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function DELETE(
@@ -55,11 +79,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = requireAuth(request);
-  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!auth) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 
   const db = getDb();
   const { id } = await params;
 
   db.prepare('DELETE FROM process_steps WHERE id = ?').run(id);
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true }, { headers: PRIVATE_NO_STORE_HEADERS });
 }

@@ -82,16 +82,16 @@ export default function AdminDashboard() {
     }
 
     Promise.all([
-      fetchArr('/api/sections'),
-      fetchArr('/api/projects'),
-      fetchArr('/api/services'),
-      fetchArr('/api/process'),
-      fetchArr('/api/notes'),
-      fetchArr('/api/faqs'),
-      fetchArr('/api/experiences'),
-      fetchArr('/api/education'),
-      fetchArr('/api/skills'),
-      fetchArr('/api/about-stats'),
+      fetchArr('/api/sections?all=1'),
+      fetchArr('/api/projects?all=1'),
+      fetchArr('/api/services?all=1'),
+      fetchArr('/api/process?all=1'),
+      fetchArr('/api/notes?all=1'),
+      fetchArr('/api/faqs?all=1'),
+      fetchArr('/api/experiences?all=1'),
+      fetchArr('/api/education?all=1'),
+      fetchArr('/api/skills?all=1'),
+      fetchArr('/api/about-stats?all=1'),
       fetchArr('/api/contact'),
     ])
       .then(
@@ -109,7 +109,7 @@ export default function AdminDashboard() {
           messages,
         ]) => {
           if (!active) return
-          const heroSkills = skills.filter((s) => Boolean(s.show_in_hero)).length
+          const heroSkills = skills.filter((s) => Boolean(s.is_active) && Boolean(s.show_in_hero)).length
           const unreadMessages = messages.filter((m) => !m.is_read).length
           setStats({
             sections: sections.length,
@@ -212,8 +212,8 @@ export default function AdminDashboard() {
       href: '/admin/my-projects',
     },
     {
-      block: 'Capabilities & Workflow',
-      source: `Services (${stats.services}) · Process Steps (${stats.process})`,
+      block: 'Areas of Focus (/about#skills)',
+      source: `Capabilities (${stats.services}) · Archived Process Steps (${stats.process})`,
       href: '/admin/capabilities',
     },
     {

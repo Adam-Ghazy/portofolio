@@ -44,6 +44,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  ALLOWED_IMAGE_LABELS,
+  IMAGE_ACCEPT_ATTR,
+  isAllowedImageMime,
+  MAX_IMAGE_SIZE_BYTES,
+} from '@/lib/media-formats'
+import { computeReadTime } from '@/lib/read-time'
 import type { NoteItem } from '@/types/admin'
 
 const CATEGORIES = ['Mobile', 'Frontend', 'Backend', 'DevOps'] as const
@@ -62,8 +69,8 @@ interface NoteFormState {
   slug: string
   category: string
   date: string
-  read_time: string
   is_featured: boolean
+  is_active: boolean
   image_url: string
   visual_theme: string
   excerpt: string
@@ -75,8 +82,8 @@ const emptyForm: NoteFormState = {
   slug: '',
   category: 'Frontend',
   date: '',
-  read_time: '5 min read',
   is_featured: false,
+  is_active: true,
   image_url: '',
   visual_theme: 'offline',
   excerpt: '',
@@ -102,7 +109,7 @@ export default function NotesPage() {
 
   async function fetchNotes() {
     try {
-      const res = await fetch('/api/notes')
+      const res = await fetch('/api/notes?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setNotes(Array.isArray(data) ? data : [])
@@ -126,8 +133,8 @@ export default function NotesPage() {
       slug: note.slug ?? '',
       category: note.category || 'Frontend',
       date: note.date ?? '',
-      read_time: note.read_time || '5 min read',
       is_featured: Boolean(note.is_featured),
+      is_active: Boolean(note.is_active),
       image_url: note.image_url ?? '',
       visual_theme: note.visual_theme || 'offline',
       excerpt: note.excerpt ?? '',
@@ -145,6 +152,17 @@ export default function NotesPage() {
   async function handleCoverUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+
+    if (!isAllowedImageMime(file.type)) {
+      toast.error(`Unsupported file type. Use ${ALLOWED_IMAGE_LABELS}.`)
+      e.target.value = ''
+      return
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      toast.error('Image exceeds 5MB limit.')
+      e.target.value = ''
+      return
+    }
 
     setUploadingCover(true)
     const fd = new FormData()
@@ -183,14 +201,13 @@ export default function NotesPage() {
         slug: formData.slug.trim(),
         category: formData.category || 'Frontend',
         date: formData.date.trim(),
-        read_time: formData.read_time.trim() || '5 min read',
         is_featured: formData.is_featured ? 1 : 0,
         image_url: formData.image_url.trim(),
         visual_theme: formData.visual_theme || 'offline',
         excerpt: formData.excerpt.trim(),
         content: formData.content,
         sort_order: editing ? editing.sort_order : notes.length,
-        is_active: editing ? editing.is_active : 1,
+        is_active: formData.is_active ? 1 : 0,
       }
 
       const res = await fetch(url, {
@@ -368,13 +385,10 @@ export default function NotesPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="note-readtime">Read Time</Label>
-                <Input
-                  id="note-readtime"
-                  placeholder="5 min read"
-                  value={formData.read_time}
-                  onChange={(e) => setFormData({ ...formData, read_time: e.target.value })}
-                />
+                <Label>Estimated Read Time</Label>
+                <div className="flex h-9 items-center rounded-[8px] border border-border bg-muted/40 px-3 text-[13px] text-muted-foreground">
+                  {computeReadTime(formData.content) || 'Calculated automatically from article content'}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -397,30 +411,58 @@ export default function NotesPage() {
               </div>
             </div>
 
-            {/* Featured toggle */}
-            <label
-              htmlFor="note-featured"
-              className="flex cursor-pointer items-center justify-between rounded-[12px] border border-border bg-sidebar/50 px-4 py-3"
-            >
-              <div className="flex items-center gap-2.5">
-                <input
-                  id="note-featured"
-                  type="checkbox"
-                  checked={formData.is_featured}
-                  onChange={(e) => setFormData({ ...formData, is_featured: e.target.checked })}
-                  className="h-4 w-4 rounded border-border accent-primary"
-                />
-                <div>
-                  <span className="block text-[13.5px] font-medium text-foreground">
-                    Featured on Notes Page
-                  </span>
-                  <span className="block text-label-sm text-muted-foreground">
-                    Highlights this article in the featured slot on the Dev Notes index.
-                  </span>
+            {/* Published & Featured toggles */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label
+                htmlFor="note-active"
+                className="flex cursor-pointer items-center justify-between rounded-[12px] border border-border bg-sidebar/50 px-4 py-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="note-active"
+                    type="checkbox"
+                    checked={formData.is_active}
+                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <div>
+                    <span className="block text-[13.5px] font-medium text-foreground">
+                      Published
+                    </span>
+                    <span className="block text-label-sm text-muted-foreground">
+                      Uncheck to keep as private draft.
+                    </span>
+                  </div>
                 </div>
-              </div>
-              {formData.is_featured && <Badge variant="active">Featured</Badge>}
-            </label>
+                <Badge variant={formData.is_active ? 'active' : 'draft'}>
+                  {formData.is_active ? 'Published' : 'Draft'}
+                </Badge>
+              </label>
+
+              <label
+                htmlFor="note-featured"
+                className="flex cursor-pointer items-center justify-between rounded-[12px] border border-border bg-sidebar/50 px-4 py-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="note-featured"
+                    type="checkbox"
+                    checked={formData.is_featured}
+                    onChange={(e) => setFormData({ ...formData, is_featured: e.target.checked })}
+                    className="h-4 w-4 rounded border-border accent-primary"
+                  />
+                  <div>
+                    <span className="block text-[13.5px] font-medium text-foreground">
+                      Feature on Home &amp; Notes
+                    </span>
+                    <span className="block text-label-sm text-muted-foreground">
+                      Up to 2 featured published notes appear on Home.
+                    </span>
+                  </div>
+                </div>
+                {formData.is_featured && <Badge variant="active">Featured</Badge>}
+              </label>
+            </div>
 
             {/* Optional Cover Image */}
             <div className="space-y-2.5 rounded-[12px] border border-border bg-sidebar/40 p-3.5">
@@ -443,7 +485,7 @@ export default function NotesPage() {
                     type="file"
                     onChange={handleCoverUpload}
                     className="hidden"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT_ATTR}
                     disabled={uploadingCover}
                   />
                 </label>
@@ -571,6 +613,9 @@ export default function NotesPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant={note.is_active ? 'active' : 'draft'}>
+                              {note.is_active ? 'Published' : 'Draft'}
+                            </Badge>
                             {Boolean(note.is_featured) && (
                               <Badge variant="active">
                                 <Star className="h-3 w-3" strokeWidth={1.8} />
@@ -584,10 +629,10 @@ export default function NotesPage() {
                                 {note.date}
                               </span>
                             )}
-                            {note.read_time && (
+                            {computeReadTime(note.content) && (
                               <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
                                 <Clock className="h-3 w-3" strokeWidth={1.5} />
-                                {note.read_time}
+                                {computeReadTime(note.content)}
                               </span>
                             )}
                           </div>

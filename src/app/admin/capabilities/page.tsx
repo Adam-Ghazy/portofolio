@@ -144,7 +144,7 @@ function CapabilitiesContent() {
 
   async function fetchServices() {
     try {
-      const res = await fetch('/api/services')
+      const res = await fetch('/api/services?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setServices(Array.isArray(data) ? data : [])
@@ -155,7 +155,7 @@ function CapabilitiesContent() {
 
   async function fetchSteps() {
     try {
-      const res = await fetch('/api/process')
+      const res = await fetch('/api/process?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setSteps(Array.isArray(data) ? data : [])
@@ -335,8 +335,8 @@ function CapabilitiesContent() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <AdminPageHeader
-        title="Capabilities & Process"
-        description="Manage the Services cards and Engineering Workflow steps displayed on the Home page."
+        title="Areas of Focus & Archive"
+        description="Manage Areas of Focus cards rendered on /about#skills. Workflow steps are archived and no longer displayed on Home."
         actions={
           activeTab === 'services' ? (
             <Button onClick={openCreateService}>
@@ -656,7 +656,7 @@ function CapabilitiesContent() {
           }
         }}
         title={editingService ? 'Edit Capability' : 'Add Capability'}
-        description="Configure a service card shown in the Home Capabilities grid."
+        description="Configure an Areas of Focus card shown on /about#skills."
         footer={
           <div className="flex items-center justify-end gap-2.5">
             <Button
@@ -740,7 +740,7 @@ function CapabilitiesContent() {
           }
         }}
         title={editingStep ? 'Edit Workflow Step' : 'Add Workflow Step'}
-        description="Configure a pipeline stage shown in the Home Engineering Workflow section."
+        description="Archived workflow record (not rendered on the public Home page)."
         footer={
           <div className="flex items-center justify-end gap-2.5">
             <Button type="button" variant="outline" onClick={closeStepModal} disabled={savingStep}>

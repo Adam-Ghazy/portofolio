@@ -1,11 +1,63 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ProjectDetailRoutePage } from "@/components/portfolio/RoutePages";
+import { getPublishedProjectById } from "@/lib/portfolio-server";
+import { buildAbsoluteUrl } from "@/lib/site-url";
+import { isVideoUrl } from "@/lib/media-formats";
 
-export const metadata: Metadata = {
-  title: "Project Case Study - Adam Ghazy",
-  description:
-    "Engineering case study detailing problem, architecture, implementation, and measurable results.",
-};
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { project } = getPublishedProjectById(id);
+
+  if (!project) {
+    return {
+      title: "Project Not Found - Adam Ghazy",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const canonical = buildAbsoluteUrl(`/projects/${encodeURIComponent(project.id)}`);
+  const description =
+    project.tagline ||
+    project.summary ||
+    project.overview ||
+    `${project.title} engineering case study.`;
+  const ogImages =
+    project.imageUrl && !isVideoUrl(project.imageUrl)
+      ? [
+          {
+            url: project.imageUrl.startsWith("http")
+              ? project.imageUrl
+              : buildAbsoluteUrl(project.imageUrl),
+            alt: project.title,
+          },
+        ]
+      : undefined;
+
+  return {
+    title: `${project.title} - Adam Ghazy`,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      url: canonical,
+      title: `${project.title} - Adam Ghazy`,
+      description,
+      images: ogImages,
+    },
+    twitter: {
+      card: ogImages ? "summary_large_image" : "summary",
+      title: `${project.title} - Adam Ghazy`,
+      description,
+    },
+  };
+}
 
 export default async function ProjectDetailPage({
   params,
@@ -13,5 +65,15 @@ export default async function ProjectDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <ProjectDetailRoutePage projectId={id} />;
+  const { project, error } = getPublishedProjectById(id);
+
+  if (error) {
+    return <ProjectDetailRoutePage projectId={id} serverError={error} />;
+  }
+
+  if (!project) {
+    notFound();
+  }
+
+  return <ProjectDetailRoutePage projectId={project.id} initialProject={project} />;
 }

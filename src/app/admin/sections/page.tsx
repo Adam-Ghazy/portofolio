@@ -23,6 +23,12 @@ import { SafeImage } from '@/components/ui/safe-image'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  ALLOWED_IMAGE_LABELS,
+  IMAGE_ACCEPT_ATTR,
+  isAllowedImageMime,
+  MAX_IMAGE_SIZE_BYTES,
+} from '@/lib/media-formats'
 import type { Section } from '@/types/admin'
 
 interface SectionConfig {
@@ -84,9 +90,9 @@ const SECTION_CONFIGS: SectionConfig[] = [
     slug: 'projects',
     label: 'Projects',
     target: 'Projects Page',
-    description: 'Section heading and subtitle for All Project.',
+    description: 'Section heading and subtitle for All projects.',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. All Project',
+    titlePlaceholder: 'e.g. All projects',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
     subtitlePlaceholder: 'Brief lead-in for your featured work and case studies...',
@@ -95,37 +101,24 @@ const SECTION_CONFIGS: SectionConfig[] = [
   },
   {
     slug: 'services',
-    label: 'Capabilities',
-    target: 'Home Capabilities',
-    description: 'Section heading and subtitle for the Capabilities grid.',
+    label: 'Areas of Focus',
+    target: 'About Page (#skills)',
+    description: 'Section heading and subtitle for Areas of Focus rendered on /about#skills.',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. Areas of focus.',
+    titlePlaceholder: 'e.g. Areas of focus',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
-    subtitlePlaceholder: 'Short summary of your mobile, web, and backend capabilities...',
-    showContent: false,
-    showImage: false,
-  },
-  {
-    slug: 'process',
-    label: 'Workflow',
-    target: 'Home Workflow',
-    description: 'Section heading and subtitle for the Engineering Workflow steps.',
-    titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. How projects move from spec to launch',
-    showSubtitle: true,
-    subtitleLabel: 'Subtitle',
-    subtitlePlaceholder: 'Overview of your development and shipping process...',
+    subtitlePlaceholder: 'Short summary of your mobile, web, and backend focus areas...',
     showContent: false,
     showImage: false,
   },
   {
     slug: 'notes',
     label: 'Dev Notes',
-    target: 'Home + Dev Notes',
-    description: 'Section heading and subtitle for Engineering Notes.',
+    target: 'Home (Featured) + Notes',
+    description: 'Section heading and subtitle for Engineering Notes (up to 2 featured notes shown on Home).',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. Engineering Notes',
+    titlePlaceholder: 'e.g. Engineering notes',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
     subtitlePlaceholder: 'Field notes on mobile offline sync, performance, and APIs...',
@@ -135,10 +128,10 @@ const SECTION_CONFIGS: SectionConfig[] = [
   {
     slug: 'experience',
     label: 'Experience',
-    target: 'Home + About Timeline',
-    description: 'Section heading and subtitle for Experience & Education shown on Home and About.',
+    target: 'Home + About (#experience)',
+    description: 'Section heading and subtitle for Experience (Home shows work experience; About shows work & education).',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. Experience & Background',
+    titlePlaceholder: 'e.g. Experience & Education',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
     subtitlePlaceholder: 'Teams, roles, and shipped products over the years...',
@@ -148,10 +141,10 @@ const SECTION_CONFIGS: SectionConfig[] = [
   {
     slug: 'skills',
     label: 'Tech Stack',
-    target: 'About Tech Stack',
-    description: 'Section heading and subtitle for the tools and stack matrix.',
+    target: 'About Page (#skills)',
+    description: 'Section heading and subtitle rendered on the /about#skills Tech Stack matrix.',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. Tech Stack & Tools',
+    titlePlaceholder: 'e.g. Tech stack & tools',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
     subtitlePlaceholder: 'Core frameworks, databases, and tooling used in production...',
@@ -227,7 +220,7 @@ export default function SectionsPage() {
 
   async function fetchSections() {
     try {
-      const res = await fetch('/api/sections')
+      const res = await fetch('/api/sections?all=1')
       if (!res.ok) throw new Error()
       const data = await res.json()
       setSections(Array.isArray(data) ? data : [])
@@ -265,6 +258,17 @@ export default function SectionsPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+
+    if (!isAllowedImageMime(file.type)) {
+      toast.error(`Unsupported file type. Use ${ALLOWED_IMAGE_LABELS}.`)
+      e.target.value = ''
+      return
+    }
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      toast.error('Image exceeds 5MB limit.')
+      e.target.value = ''
+      return
+    }
 
     setUploading(true)
     const data = new FormData()
@@ -364,7 +368,7 @@ export default function SectionsPage() {
       <div className="mx-auto max-w-[1400px] space-y-6">
         <AdminPageHeader
           title="Sections & Copy"
-          description="Edit headings, copy, availability status, and hero portrait synced directly to the live portfolio."
+          description="Edit headings, copy, availability status, and hero portrait. Home layout order is fixed (Hero, Selected projects, About Me, Experience, Engineering notes, Footer)."
           actions={
             <div className="flex items-center gap-2.5">
               <Badge variant="secondary" className="h-7 px-3 text-[12px]">
@@ -482,8 +486,8 @@ export default function SectionsPage() {
                   color: 'var(--color-status-pending-text)',
                 }}
               >
-                Slug &quot;{formData.slug}&quot; is not in the active 10-slug portfolio map. Choose
-                one of the pills above so it renders on the live site.
+                Slug &quot;{formData.slug}&quot; is not rendered on the active portfolio pages. Choose
+                one of the active section slugs above so it appears on the live site.
               </div>
             )}
 
@@ -557,7 +561,7 @@ export default function SectionsPage() {
                       type="file"
                       onChange={handleFileUpload}
                       className="hidden"
-                      accept="image/*"
+                      accept={IMAGE_ACCEPT_ATTR}
                       disabled={uploading}
                     />
                   </label>
