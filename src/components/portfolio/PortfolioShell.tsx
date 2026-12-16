@@ -1,153 +1,57 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
-import "./snapline.css";
-import type { JournalArticle, ProjectItem, SnaplinePage } from "./data";
+import React, { useCallback } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { PortfolioPage } from "./data";
+import { getPageHref, pathnameToPortfolioPage } from "./routes";
 import {
   FigmaSelectionOverlay,
   FloatingTopHeader,
   RadialButton,
   SmartGuides,
 } from "./Primitives";
-import { HomeView } from "./HomeView";
-import { CaseStudyView, WorkView } from "./WorkViews";
-import {
-  AboutView,
-  ContactView,
-  JournalView,
-  NoteDetailView,
-  NotFound404View,
-  useWibTime,
-} from "./SecondaryViews";
-import { usePortfolioData } from "./usePortfolioData";
+import { useWibTime } from "./SecondaryViews";
+import { usePortfolioContext } from "./PortfolioDataProvider";
 
-export function SnaplinePrototype() {
-  const {
-    profile,
-    sectionCopy,
-    projects,
-    services,
-    processSteps,
-    notes,
-    faqs,
-    experiences,
-    stats,
-    coreStack,
-    toolkit,
-  } = usePortfolioData();
-
-  const [page, setPage] = useState<SnaplinePage>("home");
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [selectedNoteSlug, setSelectedNoteSlug] = useState<string | null>(null);
+export function PortfolioShell({
+  children,
+  hideFooter = false,
+}: {
+  children: React.ReactNode;
+  hideFooter?: boolean;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { profile, sectionCopy } = usePortfolioContext();
   const wibTime = useWibTime();
 
-  const activeProject =
-    projects.find((p) => p.id === selectedProjectId) || projects[0];
-  const activeNote =
-    notes.find((n) => n.slug === selectedNoteSlug || n.id === selectedNoteSlug) ||
-    notes[0];
+  const activePage = pathnameToPortfolioPage(pathname || "/");
 
-  const navigate = useCallback((next: SnaplinePage) => {
-    setPage(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
-  const openProject = useCallback((project: ProjectItem) => {
-    setSelectedProjectId(project.id);
-    setPage("case-study");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
-
-  const openNote = useCallback((note: JournalArticle) => {
-    setSelectedNoteSlug(note.slug || note.id);
-    setPage("note");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  const navigate = useCallback(
+    (next: PortfolioPage) => {
+      router.push(getPageHref(next));
+    },
+    [router]
+  );
 
   return (
-    <div className="snapline-root">
+    <div className="portfolio-root">
       {/* Global Live Selection Box */}
       <FigmaSelectionOverlay />
 
       {/* Top Floating Pill Header */}
       <FloatingTopHeader
-        activePage={page}
+        activePage={activePage}
         onNavigate={navigate}
         brandName={profile.brandName}
       />
 
-      {/* Main Dynamic View */}
-      <main>
-        {page === "home" && (
-          <HomeView
-            profile={profile}
-            sectionCopy={sectionCopy}
-            projects={projects}
-            services={services}
-            processSteps={processSteps}
-            notes={notes}
-            coreStack={coreStack}
-            onNavigate={navigate}
-            onOpenProject={openProject}
-            onOpenNote={openNote}
-          />
-        )}
-        {page === "work" && (
-          <WorkView
-            projects={projects}
-            sectionCopy={sectionCopy}
-            onOpenProject={openProject}
-          />
-        )}
-        {page === "case-study" && activeProject && (
-          <CaseStudyView
-            project={activeProject}
-            projects={projects}
-            onNavigate={navigate}
-            onOpenProject={openProject}
-          />
-        )}
-        {page === "about" && (
-          <AboutView
-            profile={profile}
-            sectionCopy={sectionCopy}
-            experiences={experiences}
-            stats={stats}
-            toolkit={toolkit}
-            coreStack={coreStack}
-            faqs={faqs}
-            onNavigate={navigate}
-          />
-        )}
-        {page === "journal" && (
-          <JournalView
-            sectionCopy={sectionCopy}
-            notes={notes}
-            onOpenNote={openNote}
-          />
-        )}
-        {page === "note" && activeNote && (
-          <NoteDetailView
-            note={activeNote}
-            notes={notes}
-            onBack={() => navigate("journal")}
-            onOpenNote={openNote}
-          />
-        )}
-        {page === "contact" && (
-          <ContactView
-            profile={profile}
-            sectionCopy={sectionCopy}
-            faqs={faqs}
-          />
-        )}
-        {page === "404" && (
-          <NotFound404View projects={projects} onNavigate={navigate} />
-        )}
-      </main>
+      {/* Main Dynamic Route Content */}
+      <main>{children}</main>
 
       {/* Global Dark Rounded CTA + Footer Island */}
-      {page !== "404" && (
+      {!hideFooter && (
         <footer className="w-full px-3 sm:px-4 pb-4 pt-6 lg:pt-8">
           <div className="overflow-hidden rounded-[24px] bg-[#0a0a0a] pt-14 pb-6 sm:pt-20 text-[#f4f4f4]">
             <div className="mx-auto max-w-[1680px] px-6 sm:px-12 lg:px-16">
@@ -162,7 +66,7 @@ export function SnaplinePrototype() {
                   </p>
                   <div className="mt-8 flex flex-wrap gap-3">
                     <RadialButton variant="lime" onClick={() => navigate("contact")}>
-                      Start a build
+                      Get in touch
                     </RadialButton>
                     <RadialButton
                       variant="dark-outline"
@@ -184,20 +88,19 @@ export function SnaplinePrototype() {
                     <ul className="mt-4 space-y-2.5">
                       {(
                         [
-                          ["Home", "home"],
-                          ["Projects", "work"],
-                          ["About", "about"],
-                          ["Notes", "journal"],
-                        ] as [string, SnaplinePage][]
-                      ).map(([label, target]) => (
+                          ["Home", "/"],
+                          ["Projects", "/projects"],
+                          ["About", "/about"],
+                          ["Notes", "/notes"],
+                        ] as const
+                      ).map(([label, href]) => (
                         <li key={label}>
-                          <button
-                            type="button"
-                            onClick={() => navigate(target)}
-                            className="cursor-pointer text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
+                          <Link
+                            href={href}
+                            className="text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
                           >
                             {label}
-                          </button>
+                          </Link>
                         </li>
                       ))}
                     </ul>
@@ -205,26 +108,32 @@ export function SnaplinePrototype() {
 
                   <div>
                     <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#6e6e6e]">
-                      Info
+                      Explore
                     </p>
                     <ul className="mt-4 space-y-2.5">
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => navigate("contact")}
-                          className="cursor-pointer text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
+                        <Link
+                          href="/about#experience"
+                          className="text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
                         >
-                          Contact
-                        </button>
+                          Experience
+                        </Link>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => navigate("404")}
-                          className="cursor-pointer text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
+                        <Link
+                          href="/about#skills"
+                          className="text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
                         >
-                          404
-                        </button>
+                          Tech Stack
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/contact"
+                          className="text-[#d8d8d8] hover:text-[#d6ff3f] transition-colors"
+                        >
+                          Contact
+                        </Link>
                       </li>
                     </ul>
                   </div>
@@ -270,7 +179,7 @@ export function SnaplinePrototype() {
               {/* Utility Row */}
               <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[12px] text-[#8a8a8a]">
                 <span>© 2026 {profile.fullName}</span>
-                <span className="snp-tabular">
+                <span className="pf-tabular">
                   {wibTime} in {profile.location.split(",")[0]}
                 </span>
                 <button

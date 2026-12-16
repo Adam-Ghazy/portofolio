@@ -2,60 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import type { ProjectItem, ProjectMediaItem, SnaplinePage } from "./data";
+import type { ProjectItem, PortfolioPage } from "./data";
 import type { SectionCopy } from "./usePortfolioData";
 import { RadialButton, Reveal, SmartGuides } from "./Primitives";
-import { ProjectVisual } from "./Visuals";
-
-function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
-}
-
-function ProjectMedia({ project }: { project: ProjectItem }) {
-  if (project.imageUrl) {
-    if (isVideoUrl(project.imageUrl)) {
-      return (
-        <video
-          src={project.imageUrl}
-          autoPlay
-          muted
-          loop
-          playsInline
-          className="h-full w-full object-cover"
-        />
-      );
-    }
-    return (
-      <img
-        src={project.imageUrl}
-        alt={project.title}
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-  return <ProjectVisual type={project.visualType} />;
-}
-
-function GalleryAsset({ item, fallbackAlt }: { item: ProjectMediaItem; fallbackAlt: string }) {
-  const isVideo = item.media_type === "video" || isVideoUrl(item.url);
-  if (isVideo) {
-    return (
-      <video
-        src={item.url}
-        controls
-        playsInline
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-  return (
-    <img
-      src={item.url}
-      alt={item.caption || fallbackAlt}
-      className="h-full w-full object-cover"
-    />
-  );
-}
+import { GalleryMediaAsset, ProjectCoverMedia } from "./Media";
 
 /* ==========================================================================
    Projects Page (/work) - Dev Category Filters + Grid/List Toggle + Preview
@@ -98,13 +48,13 @@ export function WorkView({
   }, [activeCategory, projects]);
 
   return (
-    <section className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
+    <section className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       <Reveal>
         <div className="max-w-[820px]">
           <h1 className="text-[52px] sm:text-[84px] xl:text-[112px] font-semibold leading-[0.98] tracking-[-0.06em] text-[#0a0a0a]">
             <SmartGuides>
               {sectionCopy.projectsTitle}
-              <sup className="ml-2 align-top text-[22px] sm:text-[30px] font-medium tracking-normal text-[#8a8a8a] snp-tabular">
+              <sup className="ml-2 align-top text-[22px] sm:text-[30px] font-medium tracking-normal text-[#8a8a8a] pf-tabular">
                 {String(projects.length).padStart(2, "0")}
               </sup>
             </SmartGuides>
@@ -133,7 +83,7 @@ export function WorkView({
                 }}
               >
                 <span>{cat.name}</span>
-                <span className="snp-tabular opacity-50">{cat.count}</span>
+                <span className="pf-tabular opacity-50">{cat.count}</span>
               </button>
             );
           })}
@@ -177,21 +127,21 @@ export function WorkView({
             <Reveal key={project.id} delay={idx * 55}>
               <article onClick={() => onOpenProject(project)} className="group cursor-pointer">
                 <div
-                  data-snp-select={`# Project / ${project.title}`}
+                  data-pf-select={`# Project / ${project.title}`}
                   className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
                 >
                   <div
                     className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
                     style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
                   >
-                    <ProjectMedia project={project} />
+                    <ProjectCoverMedia project={project} />
                   </div>
                 </div>
                 <div className="mt-4 flex items-baseline justify-between gap-4">
                   <h2 className="text-[20px] font-semibold tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
                     {project.title}
                   </h2>
-                  <span className="text-[13px] text-[#8a8a8a] snp-tabular">
+                  <span className="text-[13px] text-[#8a8a8a] pf-tabular">
                     {[project.category, project.year].filter(Boolean).join(", ")}
                   </span>
                 </div>
@@ -226,7 +176,7 @@ export function WorkView({
                 style={{ opacity: isDimmed ? 0.28 : 1 }}
               >
                 <div className="flex items-baseline gap-5 sm:gap-10">
-                  <span className="snp-tabular text-[13px] font-medium text-[#8a8a8a]">
+                  <span className="pf-tabular text-[13px] font-medium text-[#8a8a8a]">
                     {project.num}
                   </span>
                   <div>
@@ -259,7 +209,7 @@ export function WorkView({
                       "opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1)",
                   }}
                 >
-                  <ProjectMedia project={project} />
+                  <ProjectCoverMedia project={project} />
                 </div>
 
                 <div className="flex items-center gap-6 sm:gap-10">
@@ -269,7 +219,7 @@ export function WorkView({
                     </span>
                   )}
                   {project.year && (
-                    <span className="snp-tabular font-mono text-[13px] text-[#8a8a8a]">
+                    <span className="pf-tabular font-mono text-[13px] text-[#8a8a8a]">
                       {project.year}
                     </span>
                   )}
@@ -303,7 +253,7 @@ export function CaseStudyView({
 }: {
   project: ProjectItem;
   projects: ProjectItem[];
-  onNavigate: (p: SnaplinePage) => void;
+  onNavigate: (p: PortfolioPage) => void;
   onOpenProject: (p: ProjectItem) => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -349,7 +299,7 @@ export function CaseStudyView({
   }, [project.media, project.imageUrl]);
 
   return (
-    <article className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
+    <article className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       <button
         type="button"
         onClick={() => onNavigate("work")}
@@ -378,7 +328,7 @@ export function CaseStudyView({
                 rel="noopener noreferrer"
                 onPointerEnter={updateLinkOrigin}
                 onPointerMove={updateLinkOrigin}
-                className="snp-btn snp-btn-solid"
+                className="pf-btn pf-btn-solid"
               >
                 <span>Live Project / Repository</span>
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -407,10 +357,10 @@ export function CaseStudyView({
       {/* Hero Visual */}
       <Reveal>
         <div
-          data-snp-select={`# Case Study / ${project.title}`}
+          data-pf-select={`# Case Study / ${project.title}`}
           className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#ececec]"
         >
-          <ProjectMedia project={project} />
+          <ProjectCoverMedia project={project} />
         </div>
       </Reveal>
 
@@ -466,7 +416,7 @@ export function CaseStudyView({
                 {/* Dark Code Implementation Block (when provided) */}
                 {project.codeSnippet && (
                   <div
-                    data-snp-select={`# Code / ${project.codeSnippet.filename}`}
+                    data-pf-select={`# Code / ${project.codeSnippet.filename}`}
                     className={`${project.approach ? "mt-8" : ""} overflow-hidden rounded-[16px] bg-[#0a0a0a] text-[#f4f4f4] border border-white/10`}
                   >
                     <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
@@ -515,7 +465,7 @@ export function CaseStudyView({
                         key={`${m.label}-${idx}`}
                         className="rounded-[16px] bg-white p-6 border border-[#0a0a0a]/8"
                       >
-                        <p className="snp-tabular text-[38px] font-semibold tracking-[-0.04em] text-[#0a0a0a]">
+                        <p className="pf-tabular text-[38px] font-semibold tracking-[-0.04em] text-[#0a0a0a]">
                           {m.value}
                         </p>
                         <p className="mt-1.5 text-[13px] text-[#605f5f]">{m.label}</p>
@@ -561,10 +511,10 @@ export function CaseStudyView({
               {galleryMedia.map((item, idx) => (
                 <figure key={item.id ?? `${item.url}-${idx}`}>
                   <div
-                    data-snp-select={`# Media / ${String(idx + 1).padStart(2, "0")}`}
+                    data-pf-select={`# Media / ${String(idx + 1).padStart(2, "0")}`}
                     className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
                   >
-                    <GalleryAsset item={item} fallbackAlt={`${project.title} preview ${idx + 1}`} />
+                    <GalleryMediaAsset item={item} fallbackAlt={`${project.title} preview ${idx + 1}`} />
                   </div>
                   {item.caption && (
                     <figcaption className="mt-3 text-[13px] text-[#605f5f]">
@@ -586,13 +536,13 @@ export function CaseStudyView({
               onOpenProject(nextProject);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="snp-next-card mt-24 flex cursor-pointer flex-col sm:flex-row items-start sm:items-center justify-between gap-8 overflow-hidden rounded-[24px] bg-[#0a0a0a] p-8 sm:p-12"
+            className="pf-next-card mt-24 flex cursor-pointer flex-col sm:flex-row items-start sm:items-center justify-between gap-8 overflow-hidden rounded-[24px] bg-[#0a0a0a] p-8 sm:p-12"
           >
             <div>
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#d6ff3f]">
                 Next Project
               </span>
-              <h2 className="snp-next-title mt-3 text-[44px] sm:text-[68px] font-semibold leading-none tracking-[-0.055em]">
+              <h2 className="pf-next-title mt-3 text-[44px] sm:text-[68px] font-semibold leading-none tracking-[-0.055em]">
                 {nextProject.title}
               </h2>
               <p className="mt-4 text-[14px] text-[#9a9a9a]">
@@ -600,8 +550,8 @@ export function CaseStudyView({
               </p>
             </div>
 
-            <div className="snp-next-thumb h-[150px] w-full sm:w-[230px] shrink-0 overflow-hidden rounded-[16px] rotate-3 border border-white/15">
-              <ProjectMedia project={nextProject} />
+            <div className="pf-next-thumb h-[150px] w-full sm:w-[230px] shrink-0 overflow-hidden rounded-[16px] rotate-3 border border-white/15">
+              <ProjectCoverMedia project={nextProject} />
             </div>
           </div>
         </Reveal>
@@ -609,7 +559,7 @@ export function CaseStudyView({
 
       <div className="mt-10 flex justify-center">
         <RadialButton variant="outline" onClick={() => onNavigate("contact")}>
-          Discuss a similar build
+          Get in touch
         </RadialButton>
       </div>
     </article>

@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import type { SnaplinePage } from "./data";
+import Link from "next/link";
+import type { PortfolioPage } from "./data";
+import { getPageHref } from "./routes";
 
 /* ==========================================================================
-   1. Global Figma Selection Box (.snp-sel)
-   Tracks any [data-snp-select="# Layer Name"] with rAF lerp + 8 handles
+   1. Global Figma Selection Box (.pf-sel)
+   Tracks any [data-pf-select="# Layer Name"] with rAF lerp + 8 handles
    ========================================================================== */
 export function FigmaSelectionOverlay() {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -66,7 +68,7 @@ export function FigmaSelectionOverlay() {
     };
 
     const onPointerOver = (e: PointerEvent) => {
-      const node = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-snp-select]");
+      const node = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-pf-select]");
       if (node) {
         const wasVisible = visible;
         activeEl = node;
@@ -84,7 +86,7 @@ export function FigmaSelectionOverlay() {
         }
         visible = true;
         if (labelRef.current) {
-          const raw = node.getAttribute("data-snp-select") || "# Frame";
+          const raw = node.getAttribute("data-pf-select") || "# Frame";
           labelRef.current.textContent = raw.replace(/^#\s*/, "");
         }
       } else {
@@ -124,20 +126,20 @@ export function FigmaSelectionOverlay() {
   }, []);
 
   return (
-    <div ref={boxRef} className="snp-sel" data-visible="0" data-press="0" aria-hidden="true">
-      <div className="snp-sel-label">
-        <span className="snp-sel-label-hash">#</span>
+    <div ref={boxRef} className="pf-sel" data-visible="0" data-press="0" aria-hidden="true">
+      <div className="pf-sel-label">
+        <span className="pf-sel-label-hash">#</span>
         <span ref={labelRef}>Frame</span>
       </div>
-      <span className="snp-sel-handle snp-sel-h-tl" />
-      <span className="snp-sel-handle snp-sel-h-tc" />
-      <span className="snp-sel-handle snp-sel-h-tr" />
-      <span className="snp-sel-handle snp-sel-h-ml" />
-      <span className="snp-sel-handle snp-sel-h-mr" />
-      <span className="snp-sel-handle snp-sel-h-bl" />
-      <span className="snp-sel-handle snp-sel-h-bc" />
-      <span className="snp-sel-handle snp-sel-h-br" />
-      <span ref={sizeRef} className="snp-sel-size">
+      <span className="pf-sel-handle pf-sel-h-tl" />
+      <span className="pf-sel-handle pf-sel-h-tc" />
+      <span className="pf-sel-handle pf-sel-h-tr" />
+      <span className="pf-sel-handle pf-sel-h-ml" />
+      <span className="pf-sel-handle pf-sel-h-mr" />
+      <span className="pf-sel-handle pf-sel-h-bl" />
+      <span className="pf-sel-handle pf-sel-h-bc" />
+      <span className="pf-sel-handle pf-sel-h-br" />
+      <span ref={sizeRef} className="pf-sel-size">
         0 × 0
       </span>
     </div>
@@ -183,7 +185,7 @@ export function RadialButton({
         updateOrigin(e);
         onPointerMove?.(e);
       }}
-      className={`snp-btn snp-btn-${variant} ${className}`}
+      className={`pf-btn pf-btn-${variant} ${className}`}
     >
       {children}
     </button>
@@ -203,10 +205,10 @@ export function SmartGuides({
   wideHorizontal?: boolean;
 }) {
   return (
-    <span className={`snp-guide-wrap ${className}`}>
-      <span className="snp-guide-v" aria-hidden="true" />
+    <span className={`pf-guide-wrap ${className}`}>
+      <span className="pf-guide-v" aria-hidden="true" />
       <span
-        className="snp-guide-h"
+        className="pf-guide-h"
         style={wideHorizontal ? { right: "-140px" } : undefined}
         aria-hidden="true"
       />
@@ -225,7 +227,7 @@ export function StatusPill({ text = "Booking projects for January" }: { text?: s
       style={{ border: "1px solid rgba(10,10,10,0.1)" }}
     >
       <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-        <span className="snp-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#d6ff3f]" />
+        <span className="pf-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#d6ff3f]" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-[#d6ff3f] ring-1 ring-[#0a0a0a]/15" />
       </span>
       <span>{text}</span>
@@ -267,7 +269,7 @@ export function Reveal({
   return (
     <div
       ref={ref}
-      className={`snp-reveal ${className}`}
+      className={`pf-reveal ${className}`}
       data-shown={shown ? "1" : "0"}
       style={{ transitionDelay: `${delay}ms` }}
     >
@@ -334,15 +336,15 @@ export function ScrollWordReveal({ text }: { text: string }) {
    Normal bar at top -> fixed floating pill past 180px -> auto-hides on idle
    ========================================================================== */
 interface TopHeaderProps {
-  activePage: SnaplinePage;
-  onNavigate: (page: SnaplinePage) => void;
+  activePage: PortfolioPage;
+  onNavigate: (page: PortfolioPage) => void;
   brandName?: string;
 }
 
-const NAV_ITEMS: { page: SnaplinePage; label: string }[] = [
+const NAV_ITEMS: { page: PortfolioPage; label: string }[] = [
   { page: "home", label: "Home" },
-  { page: "work", label: "Projects" },
   { page: "about", label: "About" },
+  { page: "work", label: "Projects" },
   { page: "journal", label: "Notes" },
 ];
 
@@ -404,9 +406,9 @@ export function FloatingTopHeader({
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       const key = e.key.toLowerCase();
       if (key === "h") onNavigate("home");
-      else if (key === "w") onNavigate("work");
+      else if (key === "w" || key === "p") onNavigate("work");
       else if (key === "a") onNavigate("about");
-      else if (key === "j") onNavigate("journal");
+      else if (key === "j" || key === "n") onNavigate("journal");
       else if (key === "c") onNavigate("contact");
     };
     window.addEventListener("keydown", onKeyDown);
@@ -421,37 +423,37 @@ export function FloatingTopHeader({
         : activePage;
   const idle = scrolled && isIdle && !menuOpen;
 
-  const handleSelect = (page: SnaplinePage) => {
+  const handleSelect = (page: PortfolioPage) => {
     setMenuOpen(false);
     onNavigate(page);
   };
 
   return (
-    <header className={`snp-nav${scrolled ? " is-scrolled" : ""}${idle ? " is-idle" : ""}`}>
-      <div className="snp-nav-inner">
-        <button
-          type="button"
-          onClick={() => handleSelect("home")}
-          className="cursor-pointer bg-transparent border-0 p-0 text-[20px] font-semibold tracking-[-0.04em] text-[#0a0a0a] whitespace-nowrap"
+    <header className={`pf-nav${scrolled ? " is-scrolled" : ""}${idle ? " is-idle" : ""}`}>
+      <div className="pf-nav-inner">
+        <Link
+          href={getPageHref("home")}
+          onClick={() => setMenuOpen(false)}
+          className="cursor-pointer bg-transparent border-0 p-0 text-[20px] font-semibold tracking-[-0.04em] text-[#0a0a0a] whitespace-nowrap no-underline"
         >
           {brandName}
-        </button>
+        </Link>
 
-        <nav className="snp-nav-links" aria-label="Main navigation">
+        <nav className="pf-nav-links" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => (
-            <button
+            <Link
               key={item.page}
-              type="button"
-              className="snp-nav-link"
+              href={getPageHref(item.page)}
+              className="pf-nav-link no-underline"
               aria-current={effectiveActive === item.page ? "page" : undefined}
-              onClick={() => handleSelect(item.page)}
+              onClick={() => setMenuOpen(false)}
             >
               {item.label}
-            </button>
+            </Link>
           ))}
         </nav>
 
-        <div className="snp-nav-cta-wrap">
+        <div className="pf-nav-cta-wrap">
           <RadialButton
             variant="solid"
             className="py-2.5 px-5 text-[13px]"
@@ -463,9 +465,9 @@ export function FloatingTopHeader({
 
         <button
           type="button"
-          className="snp-menu-toggle"
+          className="pf-menu-toggle"
           aria-expanded={menuOpen}
-          aria-controls="snp-mobile-menu"
+          aria-controls="pf-mobile-menu"
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           onClick={() => setMenuOpen((o) => !o)}
         >
@@ -475,36 +477,36 @@ export function FloatingTopHeader({
       </div>
 
       <nav
-        id="snp-mobile-menu"
-        className={`snp-mobile-menu${menuOpen ? "" : " is-closed"}`}
+        id="pf-mobile-menu"
+        className={`pf-mobile-menu${menuOpen ? "" : " is-closed"}`}
         aria-label="Mobile navigation"
         aria-hidden={!menuOpen}
       >
         {NAV_ITEMS.map((item) => (
-          <button
+          <Link
             key={item.page}
-            type="button"
-            className="snp-mobile-link"
+            href={getPageHref(item.page)}
+            className="pf-mobile-link no-underline"
             aria-current={effectiveActive === item.page ? "page" : undefined}
-            onClick={() => handleSelect(item.page)}
+            onClick={() => setMenuOpen(false)}
           >
             <span>{item.label}</span>
             <span className="text-[#8a8a8a]" aria-hidden="true">
               ↗
             </span>
-          </button>
+          </Link>
         ))}
-        <button
-          type="button"
-          className="snp-mobile-link"
+        <Link
+          href={getPageHref("contact")}
+          className="pf-mobile-link no-underline"
           aria-current={effectiveActive === "contact" ? "page" : undefined}
-          onClick={() => handleSelect("contact")}
+          onClick={() => setMenuOpen(false)}
         >
           <span>Contact</span>
           <span className="text-[#8a8a8a]" aria-hidden="true">
             ↗
           </span>
-        </button>
+        </Link>
       </nav>
     </header>
   );

@@ -29,7 +29,7 @@ export function ProjectVisual({ type }: { type: ProjectItem["visualType"] }) {
               </div>
               <div className="mt-3 rounded-[10px] bg-[#0a0a0a] p-3 border border-white/10">
                 <p className="text-[10px] text-white/45">QRIS Total</p>
-                <p className="snp-tabular mt-0.5 text-[18px] font-semibold text-white">Rp 148.500</p>
+                <p className="pf-tabular mt-0.5 text-[18px] font-semibold text-white">Rp 148.500</p>
                 <span className="mt-2 inline-block rounded-full bg-[#d6ff3f] px-2 py-0.5 text-[9px] font-bold text-[#0a0a0a]">
                   IDEMPOTENT OK
                 </span>
@@ -136,7 +136,7 @@ export function ProjectVisual({ type }: { type: ProjectItem["visualType"] }) {
             </div>
             <div className="rounded-[12px] bg-[#d6ff3f] p-3 text-[#0a0a0a] flex flex-col justify-between">
               <span className="font-mono text-[10px] font-bold">A11Y</span>
-              <span className="snp-tabular text-[22px] font-semibold tracking-[-0.04em]">100</span>
+              <span className="pf-tabular text-[22px] font-semibold tracking-[-0.04em]">100</span>
             </div>
             <div className="col-span-3 flex items-center justify-between rounded-[12px] border border-white/12 bg-[#16161a] px-4 py-3 font-mono text-[11px] text-white/75">
               <span>48 primitives, 11kB gzip</span>
@@ -316,7 +316,7 @@ export function ServiceVisual({ theme }: { theme: ServiceItem["visualTheme"] }) 
       }}
     >
       <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-[6px] border-[#0a0a0a] bg-[#d6ff3f] text-[#0a0a0a] shadow-xl">
-        <span className="snp-tabular text-[30px] font-bold leading-none">99</span>
+        <span className="pf-tabular text-[30px] font-bold leading-none">99</span>
         <span className="font-mono text-[9px] font-semibold uppercase mt-1">Vitals</span>
       </div>
     </div>
@@ -473,6 +473,91 @@ export function JournalVisual({ theme }: { theme: JournalArticle["visualTheme"] 
         }}
       >
         {p.snippet}
+      </div>
+    </div>
+  );
+}
+
+function getInitials(name: string): string {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "PF";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+export function PortraitVisual({
+  name,
+  role,
+  variant = "frame",
+}: {
+  name: string;
+  role?: string;
+  variant?: "frame" | "polaroid" | "fan";
+}) {
+  const initials = getInitials(name);
+  const isPolaroid = variant === "polaroid";
+  const isFan = variant === "fan";
+
+  return (
+    <div
+      className="relative flex h-full w-full flex-col justify-between overflow-hidden select-none"
+      style={{
+        background: isPolaroid
+          ? "linear-gradient(145deg, #171a20 0%, #0e1015 100%)"
+          : "linear-gradient(155deg, #14171f 0%, #1c202a 55%, #0d0f14 100%)",
+        padding: isFan ? "18px" : "24px",
+      }}
+    >
+      <div
+        className="pointer-events-none absolute inset-0 opacity-70"
+        style={{
+          background:
+            "radial-gradient(circle at 22% 18%, rgba(214,255,63,0.18), transparent 48%), radial-gradient(circle at 82% 84%, rgba(255,255,255,0.08), transparent 52%)",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px)",
+          backgroundSize: "34px 34px",
+        }}
+      />
+
+      <div className="relative z-10 flex items-center justify-between font-mono text-[10px] tracking-[0.12em] text-white/55">
+        <span>PORTRAIT</span>
+        <span className="h-2 w-2 rounded-full bg-[#d6ff3f]" />
+      </div>
+
+      <div className="relative z-10 flex flex-col items-center justify-center text-center">
+        <div
+          className="flex items-center justify-center rounded-full border border-[#d6ff3f]/35 bg-[#d6ff3f]/12 font-semibold tracking-[-0.04em] text-[#d6ff3f] shadow-[0_18px_40px_-16px_rgba(0,0,0,0.7)]"
+          style={{
+            width: isFan ? 88 : 116,
+            height: isFan ? 88 : 116,
+            fontSize: isFan ? 30 : 40,
+          }}
+        >
+          {initials}
+        </div>
+        {!isPolaroid && (
+          <p className="mt-4 max-w-[240px] truncate text-[14px] font-medium text-white/90">
+            {name}
+          </p>
+        )}
+        {!isPolaroid && role && (
+          <p className="mt-1 max-w-[220px] truncate font-mono text-[10px] text-white/50">
+            {role}
+          </p>
+        )}
+      </div>
+
+      <div className="relative z-10 flex items-center justify-between rounded-[9px] border border-white/10 bg-black/35 px-3 py-2 font-mono text-[10px] text-white/60 backdrop-blur-sm">
+        <span className="truncate">no_photo_attached</span>
+        <span className="text-[#d6ff3f]">FALLBACK</span>
       </div>
     </div>
   );

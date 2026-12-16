@@ -5,7 +5,7 @@ import type {
   FaqItem,
   JournalArticle,
   ProjectItem,
-  SnaplinePage,
+  PortfolioPage,
 } from "./data";
 import type {
   PortfolioExperience,
@@ -21,7 +21,7 @@ import {
   SmartGuides,
   StatusPill,
 } from "./Primitives";
-import { JournalVisual } from "./Visuals";
+import { NoteCoverMedia, PortraitMedia } from "./Media";
 
 /* ==========================================================================
    Helper: Live Indonesia Western Time (WIB, Asia/Jakarta)
@@ -95,13 +95,13 @@ export function AboutView({
   toolkit: PortfolioToolkitItem[];
   coreStack: string[];
   faqs: FaqItem[];
-  onNavigate: (p: SnaplinePage) => void;
+  onNavigate: (p: PortfolioPage) => void;
 }) {
   const timelineSpan = useMemo(() => computeTimelineSpan(experiences), [experiences]);
   const fanStackLabel = coreStack.slice(0, 2).join(" & ") || "Full-Stack";
 
   return (
-    <div className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
+    <div className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       {/* Split Hero */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 lg:items-center">
         <div className="lg:col-span-7">
@@ -127,10 +127,10 @@ export function AboutView({
 
             <div className="mt-8 flex flex-wrap gap-3">
               <RadialButton variant="solid" onClick={() => onNavigate("contact")}>
-                Work with me
+                Get in touch
               </RadialButton>
               <RadialButton variant="outline" onClick={() => onNavigate("work")}>
-                Inspect projects
+                View projects
               </RadialButton>
             </div>
           </Reveal>
@@ -138,10 +138,10 @@ export function AboutView({
 
         {/* Interactive 3-Card Dev / Photo Fan */}
         <div className="lg:col-span-5 flex flex-col items-center">
-          <div className="snp-fan-wrap relative h-[410px] w-full max-w-[360px] flex items-center justify-center cursor-pointer">
+          <div className="pf-fan-wrap relative h-[410px] w-full max-w-[360px] flex items-center justify-center cursor-pointer">
             {/* Left Card */}
             <div
-              className="snp-fan-card snp-fan-left absolute h-[320px] w-[240px] rounded-[24px] border-[5px] border-white bg-[#13151b] overflow-hidden"
+              className="pf-fan-card pf-fan-left absolute h-[320px] w-[240px] rounded-[24px] border-[5px] border-white bg-[#13151b] overflow-hidden"
               style={{ transform: "translate(-18px, 10px) rotate(-5deg)" }}
             >
               <div className="h-full w-full p-5 flex flex-col justify-between">
@@ -154,7 +154,7 @@ export function AboutView({
 
             {/* Right Card */}
             <div
-              className="snp-fan-card snp-fan-right absolute h-[320px] w-[240px] rounded-[24px] border-[5px] border-white bg-[#d8e1d5] overflow-hidden"
+              className="pf-fan-card pf-fan-right absolute h-[320px] w-[240px] rounded-[24px] border-[5px] border-white bg-[#d8e1d5] overflow-hidden"
               style={{ transform: "translate(20px, 12px) rotate(6deg)" }}
             >
               <div
@@ -172,13 +172,15 @@ export function AboutView({
 
             {/* Center Portrait Card */}
             <div
-              data-snp-select="# Photo Fan / Portrait"
-              className="snp-fan-card snp-fan-center relative z-10 h-[340px] w-[256px] rounded-[24px] border-[6px] border-white bg-white overflow-hidden"
+              data-pf-select="# Photo Fan / Portrait"
+              className="pf-fan-card pf-fan-center relative z-10 h-[340px] w-[256px] rounded-[24px] border-[6px] border-white bg-white overflow-hidden"
               style={{ transform: "rotate(2deg)" }}
             >
-              <img
-                src={profile.photoUrl}
-                alt={profile.fullName}
+              <PortraitMedia
+                photoUrl={profile.photoUrl}
+                fullName={profile.fullName}
+                role={profile.role}
+                variant="fan"
                 className="h-full w-full object-cover object-top"
               />
             </div>
@@ -198,7 +200,7 @@ export function AboutView({
           <div className="mt-24 grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-[#0a0a0a]/10 py-10">
             {stats.map((m, idx) => (
               <div key={`${m.value}-${m.label}-${idx}`}>
-                <p className="snp-tabular text-[44px] sm:text-[54px] font-semibold leading-none tracking-[-0.05em] text-[#0a0a0a]">
+                <p className="pf-tabular text-[44px] sm:text-[54px] font-semibold leading-none tracking-[-0.05em] text-[#0a0a0a]">
                   {m.value}
                 </p>
                 <p className="mt-2.5 text-[14px] text-[#605f5f]">{m.label}</p>
@@ -210,7 +212,7 @@ export function AboutView({
 
       {/* Experience & Education Timeline */}
       {experiences.length > 0 && (
-        <section className="mt-24">
+        <section id="experience" className="mt-24 scroll-mt-28">
           <Reveal>
             <div className="flex items-baseline justify-between mb-10">
               <h2 className="text-[36px] sm:text-[48px] font-semibold tracking-[-0.045em] text-[#0a0a0a]">
@@ -226,9 +228,16 @@ export function AboutView({
             {experiences.map((item, idx) => (
               <Reveal key={`${item.company}-${item.role}-${idx}`} delay={idx * 60}>
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-7 items-baseline">
-                  <span className="md:col-span-3 font-mono text-[12px] text-[#8a8a8a]">
-                    {item.period}
-                  </span>
+                  <div className="md:col-span-3 flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-[12px] text-[#8a8a8a]">
+                      {item.period}
+                    </span>
+                    {item.type && (
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#0a0a0a] border border-[#0a0a0a]/10">
+                        {item.type === "work" ? "Experience" : "Education"}
+                      </span>
+                    )}
+                  </div>
                   <div className="md:col-span-4">
                     <p className="text-[18px] font-semibold tracking-[-0.02em] text-[#0a0a0a]">
                       {item.role}
@@ -247,7 +256,7 @@ export function AboutView({
 
       {/* Tech Stack Matrix */}
       {toolkit.length > 0 && (
-        <section className="mt-24">
+        <section id="skills" className="mt-24 scroll-mt-28">
           <Reveal>
             <h2 className="text-[36px] sm:text-[48px] font-semibold tracking-[-0.045em] text-[#0a0a0a] mb-10">
               {sectionCopy.skillsTitle}
@@ -258,7 +267,7 @@ export function AboutView({
             {toolkit.map((tool, idx) => (
               <Reveal key={`${tool.name}-${idx}`} delay={idx * 50}>
                 <div
-                  data-snp-select={`# Stack / ${tool.name}`}
+                  data-pf-select={`# Stack / ${tool.name}`}
                   className="rounded-[18px] bg-white p-6 border border-[#0a0a0a]/8"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#0a0a0a] text-[14px] font-semibold text-[#d6ff3f]">
@@ -296,16 +305,7 @@ export function AboutView({
    2. Engineering Notes / Dev Journal (/journal)
    ========================================================================== */
 function NoteCover({ article }: { article: JournalArticle }) {
-  if (article.imageUrl) {
-    return (
-      <img
-        src={article.imageUrl}
-        alt={article.title}
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-  return <JournalVisual theme={article.visualTheme} />;
+  return <NoteCoverMedia article={article} />;
 }
 
 export function JournalView({
@@ -348,12 +348,12 @@ export function JournalView({
       : restArticles.filter((a) => a.category === activeFilter);
 
   return (
-    <section className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
+    <section className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       <Reveal>
         <h1 className="text-[52px] sm:text-[84px] xl:text-[112px] font-semibold leading-[0.98] tracking-[-0.06em] text-[#0a0a0a]">
           <SmartGuides>
             {sectionCopy.notesTitle}
-            <sup className="ml-2 align-top text-[22px] sm:text-[30px] font-medium tracking-normal text-[#8a8a8a] snp-tabular">
+            <sup className="ml-2 align-top text-[22px] sm:text-[30px] font-medium tracking-normal text-[#8a8a8a] pf-tabular">
               {String(notes.length).padStart(2, "0")}
             </sup>
           </SmartGuides>
@@ -368,11 +368,11 @@ export function JournalView({
           {/* Featured Engineering Note */}
           <Reveal>
             <article
-              data-snp-select="# Featured Note"
+              data-pf-select="# Featured Note"
               onClick={() => onOpenNote(featured)}
-              className="snp-featured-journal relative mt-12 h-[380px] sm:h-[460px] w-full cursor-pointer overflow-hidden rounded-[22px] bg-[#14171f]"
+              className="pf-featured-journal relative mt-12 h-[380px] sm:h-[460px] w-full cursor-pointer overflow-hidden rounded-[22px] bg-[#14171f]"
             >
-              <div className="snp-featured-journal-img h-full w-full">
+              <div className="pf-featured-journal-img h-full w-full">
                 <NoteCover article={featured} />
               </div>
               <div
@@ -392,7 +392,7 @@ export function JournalView({
                     </span>
                   )}
                 </div>
-                <h2 className="snp-featured-journal-title mt-4 max-w-[780px] text-[30px] sm:text-[46px] font-semibold leading-[1.08] tracking-[-0.04em]">
+                <h2 className="pf-featured-journal-title mt-4 max-w-[780px] text-[30px] sm:text-[46px] font-semibold leading-[1.08] tracking-[-0.04em]">
                   {featured.title}
                 </h2>
                 {featured.excerpt && (
@@ -423,7 +423,7 @@ export function JournalView({
                       }}
                     >
                       <span>{cat.name}</span>
-                      <span className="snp-tabular opacity-50">{cat.count}</span>
+                      <span className="pf-tabular opacity-50">{cat.count}</span>
                     </button>
                   );
                 })}
@@ -435,7 +435,7 @@ export function JournalView({
                   <Reveal key={article.id} delay={idx * 60}>
                     <article onClick={() => onOpenNote(article)} className="group cursor-pointer">
                       <div
-                        data-snp-select={`# Note / ${article.category}`}
+                        data-pf-select={`# Note / ${article.category}`}
                         className="aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-[#ececec]"
                       >
                         <div
@@ -501,7 +501,7 @@ export function NoteDetailView({
   const nextNote = notes.length > 1 ? notes[(currentIdx + 1) % notes.length] : null;
 
   return (
-    <article className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
+    <article className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       <button
         type="button"
         onClick={onBack}
@@ -536,7 +536,7 @@ export function NoteDetailView({
       {/* Cover Visual */}
       <Reveal>
         <div
-          data-snp-select={`# Note / ${note.category}`}
+          data-pf-select={`# Note / ${note.category}`}
           className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#ececec]"
         >
           <NoteCover article={note} />
@@ -586,13 +586,13 @@ export function NoteDetailView({
         <Reveal>
           <div
             onClick={() => onOpenNote(nextNote)}
-            className="snp-next-card mt-24 flex cursor-pointer flex-col sm:flex-row items-start sm:items-center justify-between gap-8 overflow-hidden rounded-[24px] bg-[#0a0a0a] p-8 sm:p-12"
+            className="pf-next-card mt-24 flex cursor-pointer flex-col sm:flex-row items-start sm:items-center justify-between gap-8 overflow-hidden rounded-[24px] bg-[#0a0a0a] p-8 sm:p-12"
           >
             <div className="max-w-[680px]">
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#d6ff3f]">
                 Next Note
               </span>
-              <h2 className="snp-next-title mt-3 text-[32px] sm:text-[48px] font-semibold leading-[1.08] tracking-[-0.045em]">
+              <h2 className="pf-next-title mt-3 text-[32px] sm:text-[48px] font-semibold leading-[1.08] tracking-[-0.045em]">
                 {nextNote.title}
               </h2>
               <p className="mt-4 text-[14px] text-[#9a9a9a]">
@@ -602,7 +602,7 @@ export function NoteDetailView({
               </p>
             </div>
 
-            <div className="snp-next-thumb h-[140px] w-full sm:w-[220px] shrink-0 overflow-hidden rounded-[16px] rotate-3 border border-white/15">
+            <div className="pf-next-thumb h-[140px] w-full sm:w-[220px] shrink-0 overflow-hidden rounded-[16px] rotate-3 border border-white/15">
               <NoteCover article={nextNote} />
             </div>
           </div>
@@ -628,9 +628,8 @@ export function ContactView({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
-  const [projectType, setProjectType] = useState("Mobile App (Flutter)");
-  const [engagement, setEngagement] = useState("Fixed Sprint");
-  const [timeline, setTimeline] = useState("Immediately");
+  const [topic, setTopic] = useState("Full-Time Role");
+  const [timeline, setTimeline] = useState("Flexible");
   const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -640,8 +639,10 @@ export function ContactView({
     e.preventDefault();
     setSending(true);
     setErrorMsg(null);
-    const subject = `${projectType} (${engagement}, ${timeline})`;
-    const message = [company ? `Company: ${company}` : "", notes].filter(Boolean).join("\n\n");
+    const subject = `${topic} (${timeline})`;
+    const message = [company ? `Organization: ${company}` : "", notes]
+      .filter(Boolean)
+      .join("\n\n");
 
     try {
       const res = await fetch("/api/contact", {
@@ -672,7 +673,7 @@ export function ContactView({
   };
 
   return (
-    <div className="snapline-container pt-8 pb-24 lg:pt-12 lg:pb-32">
+    <div className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 items-start">
         {/* Left Column */}
         <div className="lg:col-span-6">
@@ -704,7 +705,7 @@ export function ContactView({
                   <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
                     {row.label}
                   </span>
-                  <span className="snp-tabular font-medium text-[#0a0a0a]">{row.value}</span>
+                  <span className="pf-tabular font-medium text-[#0a0a0a]">{row.value}</span>
                 </div>
               ))}
             </div>
@@ -766,45 +767,31 @@ export function ContactView({
 
                   <div>
                     <label className="block text-[12px] font-medium text-[#9a9a9a] mb-2">
-                      Company or website
+                      Company or organization (optional)
                     </label>
                     <input
                       type="text"
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
-                      placeholder="https://company.com"
+                      placeholder="Company, team, or website"
                       className="w-full rounded-[12px] bg-[#161616] px-4 py-3 text-[14px] text-[#f4f4f4] placeholder:text-[#666] border border-white/15 focus:border-[#d6ff3f] focus:outline-none transition-colors"
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[12px] font-medium text-[#9a9a9a] mb-2">
-                        Project type
+                        Topic
                       </label>
                       <select
-                        value={projectType}
-                        onChange={(e) => setProjectType(e.target.value)}
+                        value={topic}
+                        onChange={(e) => setTopic(e.target.value)}
                         className="w-full rounded-[12px] bg-[#161616] px-3.5 py-3 text-[14px] text-[#f4f4f4] border border-white/15 focus:border-[#d6ff3f] focus:outline-none"
                       >
-                        <option>Mobile App (Flutter)</option>
-                        <option>Full-Stack Web</option>
-                        <option>Backend / REST API</option>
                         <option>Full-Time Role</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[12px] font-medium text-[#9a9a9a] mb-2">
-                        Engagement
-                      </label>
-                      <select
-                        value={engagement}
-                        onChange={(e) => setEngagement(e.target.value)}
-                        className="w-full rounded-[12px] bg-[#161616] px-3.5 py-3 text-[14px] text-[#f4f4f4] border border-white/15 focus:border-[#d6ff3f] focus:outline-none"
-                      >
-                        <option>Fixed Sprint</option>
-                        <option>Monthly Contract</option>
-                        <option>Full-Time</option>
+                        <option>Project Collaboration</option>
+                        <option>Freelance Project</option>
+                        <option>General Inquiry</option>
                       </select>
                     </div>
                     <div>
@@ -816,8 +803,8 @@ export function ContactView({
                         onChange={(e) => setTimeline(e.target.value)}
                         className="w-full rounded-[12px] bg-[#161616] px-3.5 py-3 text-[14px] text-[#f4f4f4] border border-white/15 focus:border-[#d6ff3f] focus:outline-none"
                       >
-                        <option>Immediately</option>
-                        <option>Next month</option>
+                        <option>As soon as possible</option>
+                        <option>Within a month</option>
                         <option>Flexible</option>
                       </select>
                     </div>
@@ -825,14 +812,14 @@ export function ContactView({
 
                   <div>
                     <label className="block text-[12px] font-medium text-[#9a9a9a] mb-2">
-                      Project notes
+                      Message
                     </label>
                     <textarea
                       required
                       rows={4}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Stack requirements, goals, or role details..."
+                      placeholder="Share details about the role, project, or just say hello..."
                       className="w-full resize-none rounded-[12px] bg-[#161616] px-4 py-3 text-[14px] text-[#f4f4f4] placeholder:text-[#666] border border-white/15 focus:border-[#d6ff3f] focus:outline-none transition-colors"
                     />
                   </div>
@@ -847,7 +834,7 @@ export function ContactView({
                     disabled={sending}
                     className="w-full py-4 text-[15px] font-semibold"
                   >
-                    {sending ? "Sending..." : "Send enquiry"}
+                    {sending ? "Sending..." : "Send message"}
                   </RadialButton>
                 </form>
               )}
@@ -938,7 +925,7 @@ export function NotFound404View({
   onNavigate,
 }: {
   projects: ProjectItem[];
-  onNavigate: (p: SnaplinePage) => void;
+  onNavigate: (p: PortfolioPage) => void;
 }) {
   const [transforms, setTransforms] = useState<PileTransformState[]>(createInitialPileTransforms);
   const topZRef = useRef(5);
@@ -1019,13 +1006,13 @@ export function NotFound404View({
   };
 
   return (
-    <section className="snapline-container flex min-h-[78vh] flex-col items-center justify-center py-16 text-center">
+    <section className="portfolio-container flex min-h-[78vh] flex-col items-center justify-center py-16 text-center">
       {/* Draggable Dev Snapshot Pile */}
       <div className="relative mb-2 h-[175px] w-full max-w-[360px] flex items-center justify-center">
         {cards.map((card) => (
           <div
             key={card.id}
-            data-snp-select={card.layerName}
+            data-pf-select={card.layerName}
             onPointerDown={onPointerDown(card.id)}
             onPointerMove={onPointerMove(card.id)}
             onPointerUp={onPointerUp(card.id)}
@@ -1072,7 +1059,7 @@ export function NotFound404View({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-3 h-px bg-[#ff3b5c]"
         />
-        <h1 className="select-none text-[130px] sm:text-[210px] lg:text-[250px] font-semibold leading-[0.88] tracking-[-0.06em] text-[#0a0a0a] snp-tabular">
+        <h1 className="select-none text-[130px] sm:text-[210px] lg:text-[250px] font-semibold leading-[0.88] tracking-[-0.06em] text-[#0a0a0a] pf-tabular">
           404
         </h1>
       </div>
@@ -1087,7 +1074,7 @@ export function NotFound404View({
           Back home
         </RadialButton>
         <RadialButton variant="outline" onClick={() => onNavigate("work")}>
-          See the work
+          Explore projects
         </RadialButton>
         <RadialButton
           variant="outline"

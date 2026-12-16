@@ -7,26 +7,33 @@ import {
   type ProcessStep,
   type ProjectItem,
   type ServiceItem,
-  type SnaplinePage,
+  type PortfolioPage,
 } from "./data";
-import type { PortfolioProfile, SectionCopy } from "./usePortfolioData";
+import type {
+  PortfolioExperience,
+  PortfolioProfile,
+  SectionCopy,
+} from "./usePortfolioData";
 import {
   RadialButton,
   Reveal,
   ScrollWordReveal,
   SmartGuides,
 } from "./Primitives";
-import { JournalVisual, ProcessVisual, ProjectVisual, ServiceVisual } from "./Visuals";
+import { ProcessVisual, ServiceVisual } from "./Visuals";
+import { NoteCoverMedia, PortraitMedia, ProjectCoverMedia } from "./Media";
 
 interface HomeViewProps {
   profile: PortfolioProfile;
   sectionCopy: SectionCopy;
   projects: ProjectItem[];
+  experiences: PortfolioExperience[];
   services: ServiceItem[];
   processSteps: ProcessStep[];
   notes: JournalArticle[];
   coreStack: string[];
-  onNavigate: (page: SnaplinePage) => void;
+  onNavigate: (page: PortfolioPage) => void;
+  onNavigateHref?: (href: string) => void;
   onOpenProject: (project: ProjectItem) => void;
   onOpenNote: (note: JournalArticle) => void;
 }
@@ -73,18 +80,30 @@ function useTypewriter(words: string[]) {
   return current.slice(0, clampedCount);
 }
 
-function getFrameFilename(photoUrl: string): string {
+function getFrameFilename(photoUrl: string, isFallback: boolean): string {
+  if (isFallback || !photoUrl.trim()) return "portrait.placeholder";
   const clean = photoUrl.split("?")[0].split("#")[0];
   const segment = clean.split("/").filter(Boolean).pop();
   return segment || "portrait.jpg";
 }
 
+const DEFAULT_FRAME_SIZE = { w: 460, h: 575 };
+
 /* ==========================================================================
    Interactive Resizable Developer Viewport Frame (<DeveloperFrame />)
    ========================================================================== */
-function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName: string }) {
-  const [size, setSize] = useState({ w: 430, h: 520 });
+function ResizableDevFrame({
+  photoUrl,
+  fullName,
+  role,
+}: {
+  photoUrl: string;
+  fullName: string;
+  role: string;
+}) {
+  const [size, setSize] = useState(DEFAULT_FRAME_SIZE);
   const [isDragging, setIsDragging] = useState(false);
+  const [isFallback, setIsFallback] = useState(!photoUrl.trim());
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -94,7 +113,7 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
     dySign: number;
   } | null>(null);
 
-  const frameFilename = getFrameFilename(photoUrl);
+  const frameFilename = getFrameFilename(photoUrl, isFallback);
 
   const startResize = (dxSign: number, dySign: number) => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -114,8 +133,8 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
   const onMove = (e: React.PointerEvent) => {
     if (!dragRef.current) return;
     const { startX, startY, startW, startH, dxSign, dySign } = dragRef.current;
-    const nextW = Math.max(260, Math.min(500, Math.round(startW + (e.clientX - startX) * dxSign)));
-    const nextH = Math.max(300, Math.min(590, Math.round(startH + (e.clientY - startY) * dySign)));
+    const nextW = Math.max(280, Math.min(560, Math.round(startW + (e.clientX - startX) * dxSign)));
+    const nextH = Math.max(340, Math.min(660, Math.round(startH + (e.clientY - startY) * dySign)));
     setSize({ w: nextW, h: nextH });
   };
 
@@ -136,17 +155,17 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
   ];
 
   return (
-    <div className="relative flex flex-col items-center lg:items-end justify-center pt-5">
+    <div className="relative flex flex-col items-center lg:items-end justify-center pt-6 pb-9">
       <div
         className="relative max-w-full select-none"
         style={{
           width: `min(100%, ${size.w}px)`,
-          height: `${size.h}px`,
+          height: `min(${size.h}px, 125vw)`,
           transition: isDragging
             ? "none"
             : "width 0.35s cubic-bezier(0.16,1,0.3,1), height 0.35s cubic-bezier(0.16,1,0.3,1)",
         }}
-        onDoubleClick={() => setSize({ w: 430, h: 520 })}
+        onDoubleClick={() => setSize(DEFAULT_FRAME_SIZE)}
       >
         {/* Top-left Frame label */}
         <div className="absolute -top-6 left-0 flex items-center gap-1.5 text-[11px] font-medium text-[#605f5f]">
@@ -161,11 +180,14 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
             backgroundColor: isDragging ? "rgba(214,255,63,0.12)" : undefined,
           }}
         >
-          <img
-            src={photoUrl}
-            alt={fullName}
+          <PortraitMedia
+            photoUrl={photoUrl}
+            fullName={fullName}
+            role={role}
+            variant="frame"
             draggable={false}
             className="h-full w-full object-cover object-top"
+            onFallbackChange={setIsFallback}
           />
         </div>
 
@@ -186,7 +208,7 @@ function ResizableDevFrame({ photoUrl, fullName }: { photoUrl: string; fullName:
         {/* Bottom Live Dimension Pill + Helper Text */}
         <div className="mt-3 flex items-center justify-between gap-3">
           <span className="hidden sm:inline-block w-[110px]" />
-          <span className="snp-tabular rounded-[5px] bg-[#d6ff3f] px-2.5 py-1 text-[11px] font-semibold text-[#0a0a0a] shadow-sm">
+          <span className="pf-tabular rounded-[5px] bg-[#d6ff3f] px-2.5 py-1 text-[11px] font-semibold text-[#0a0a0a] shadow-sm">
             {size.w} × {size.h}
           </span>
           <span className="text-[11px] text-[#8a8a8a] whitespace-nowrap">
@@ -248,11 +270,13 @@ export function HomeView({
   profile,
   sectionCopy,
   projects,
+  experiences,
   services,
   processSteps,
   notes,
   coreStack,
   onNavigate,
+  onNavigateHref,
   onOpenProject,
   onOpenNote,
 }: HomeViewProps) {
@@ -262,7 +286,7 @@ export function HomeView({
   return (
     <div>
       {/* 1. HERO SECTION */}
-      <section className="snapline-container pt-2 pb-12 lg:pt-4 lg:pb-16">
+      <section className="portfolio-container pf-hero pt-3 pb-6 lg:pt-2 lg:pb-6">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
           {/* Left Column */}
           <div className="lg:col-span-7 relative">
@@ -273,7 +297,7 @@ export function HomeView({
               </span>
               <span className="block text-[#0a0a0a] min-h-[1.08em]">
                 a {typedRole}
-                <span className="snp-caret" aria-hidden="true" />
+                <span className="pf-caret" aria-hidden="true" />
               </span>
             </h1>
 
@@ -297,7 +321,7 @@ export function HomeView({
             {/* Core Stack Strip (Clean Editorial Typography) */}
             <div className="mt-10 pt-5 border-t border-[#0a0a0a]/8">
               <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
-                Core stack &amp; runtime
+                Core tech stack
               </p>
               <div className="mt-3.5 flex flex-wrap items-center gap-x-7 gap-y-2.5 text-[15px] font-semibold tracking-[-0.025em] text-[#605f5f]">
                 {coreStack.map((tech) => (
@@ -311,17 +335,21 @@ export function HomeView({
 
           {/* Right Column: Resizable Developer Frame */}
           <div className="lg:col-span-5">
-            <ResizableDevFrame photoUrl={profile.photoUrl} fullName={profile.fullName} />
+            <ResizableDevFrame
+              photoUrl={profile.photoUrl}
+              fullName={profile.fullName}
+              role={profile.role}
+            />
           </div>
         </div>
       </section>
 
-      {/* 2. SELECTED PROJECTS */}
-      <section className="snapline-container py-10 lg:py-14">
+      {/* 2. PROJECT */}
+      <section className="portfolio-container py-10 lg:py-14">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
-              {sectionCopy.projectsTitle}
+              Project
             </h2>
             <RadialButton variant="outline" onClick={() => onNavigate("work")}>
               All projects
@@ -334,29 +362,21 @@ export function HomeView({
             <Reveal key={project.id} delay={idx * 70}>
               <article onClick={() => onOpenProject(project)} className="group cursor-pointer">
                 <div
-                  data-snp-select={`# Project / ${project.title}`}
+                  data-pf-select={`# Project / ${project.title}`}
                   className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
                 >
                   <div
                     className="h-full w-full transition-transform duration-700 group-hover:scale-[1.03]"
                     style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
                   >
-                    {project.imageUrl ? (
-                      <img
-                        src={project.imageUrl}
-                        alt={project.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <ProjectVisual type={project.visualType} />
-                    )}
+                    <ProjectCoverMedia project={project} />
                   </div>
                 </div>
                 <div className="mt-4 flex items-baseline justify-between gap-4">
                   <h3 className="text-[20px] font-semibold tracking-[-0.03em] text-[#0a0a0a] group-hover:underline underline-offset-4">
                     {project.title}
                   </h3>
-                  <span className="text-[13px] text-[#8a8a8a] snp-tabular">
+                  <span className="text-[13px] text-[#8a8a8a] pf-tabular">
                     {[project.category, project.year].filter(Boolean).join(", ")}
                   </span>
                 </div>
@@ -377,22 +397,24 @@ export function HomeView({
       </section>
 
       {/* 3. ABOUT PREVIEW BAND (Bold Polaroid + Statement + Stacked Focus & CTA) */}
-      <section className="snapline-container py-8 lg:py-12">
+      <section className="portfolio-container py-8 lg:py-12">
         <Reveal>
           <div className="rounded-[24px] bg-[#ececec] px-7 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16 lg:items-center">
-              {/* Giant Tilted Acid-Lime Duotone Polaroid (matches Snapline scale) */}
+              {/* Giant Tilted Acid-Lime Duotone Polaroid (editorial polaroid scale) */}
               <div className="lg:col-span-5 flex justify-center">
                 <div
-                  data-snp-select={`# Polaroid / ${profile.firstName}`}
-                  className="w-full max-w-[420px] xl:max-w-[470px] bg-white p-4 pb-6 sm:p-5 sm:pb-8 shadow-[0_36px_70px_-28px_rgba(0,0,0,0.42)] -rotate-[2.5deg] hover:rotate-0 transition-transform duration-700"
+                  data-pf-select={`# Polaroid / ${profile.firstName}`}
+                  className="group w-full max-w-[420px] xl:max-w-[470px] bg-white p-4 pb-6 sm:p-5 sm:pb-8 shadow-[0_36px_70px_-28px_rgba(0,0,0,0.42)] -rotate-[2.5deg] hover:rotate-0 transition-transform duration-700"
                   style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
                 >
-                  <div className="relative aspect-[4/4.7] w-full overflow-hidden bg-[#d6ff3f]">
-                    <img
-                      src={profile.photoUrl}
-                      alt={profile.fullName}
-                      className="h-full w-full object-cover object-top scale-110 grayscale brightness-125 contrast-110 mix-blend-multiply"
+                  <div className="relative aspect-[4/4.7] w-full overflow-hidden bg-[#dcdcdc]">
+                    <PortraitMedia
+                      photoUrl={profile.photoUrl}
+                      fullName={profile.fullName}
+                      role={profile.role}
+                      variant="polaroid"
+                      className="h-full w-full object-cover object-top scale-110"
                     />
                   </div>
                   <div className="mt-5">
@@ -412,7 +434,7 @@ export function HomeView({
 
                 <div className="mt-9">
                   <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#8a8a8a]">
-                    Production focus
+                    Main stack
                   </p>
                   <div className="mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[15px] font-semibold tracking-[-0.02em] text-[#605f5f]">
                     {coreStack.slice(0, 5).map((item) => (
@@ -432,8 +454,64 @@ export function HomeView({
         </Reveal>
       </section>
 
-      {/* 4. ENGINEERING CAPABILITIES (4-Col Full-Bleed Hover) */}
-      <section className="snapline-container py-10 lg:py-14">
+      {/* 3B. EXPERIENCE & EDUCATION (Compact Editorial Timeline) */}
+      {experiences.length > 0 && (
+        <section className="portfolio-container py-10 lg:py-14">
+          <Reveal>
+            <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
+              <div className="max-w-[600px]">
+                <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
+                  {sectionCopy.experienceTitle}
+                </h2>
+                {sectionCopy.experienceSubtitle && (
+                  <p className="mt-4 text-[16px] leading-[1.55] text-[#605f5f]">
+                    {sectionCopy.experienceSubtitle}
+                  </p>
+                )}
+              </div>
+              <RadialButton
+                variant="outline"
+                onClick={() =>
+                  onNavigateHref ? onNavigateHref("/about#experience") : onNavigate("about")
+                }
+              >
+                Full background
+              </RadialButton>
+            </div>
+          </Reveal>
+
+          <div className="divide-y divide-[#0a0a0a]/10 border-y border-[#0a0a0a]/10">
+            {experiences.slice(0, 3).map((item, idx) => (
+              <Reveal key={`${item.company}-${item.role}-${idx}`} delay={idx * 60}>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-7 items-baseline">
+                  <div className="md:col-span-3 flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-[12px] text-[#8a8a8a]">
+                      {item.period}
+                    </span>
+                    {item.type && (
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#0a0a0a] border border-[#0a0a0a]/10">
+                        {item.type === "work" ? "Experience" : "Education"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="md:col-span-4">
+                    <p className="text-[18px] font-semibold tracking-[-0.02em] text-[#0a0a0a]">
+                      {item.role}
+                    </p>
+                    <p className="mt-0.5 text-[14px] text-[#605f5f]">{item.company}</p>
+                  </div>
+                  <p className="md:col-span-5 text-[14px] leading-[1.6] text-[#605f5f]">
+                    {item.detail}
+                  </p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 4. AREAS OF FOCUS (4-Col Full-Bleed Hover) */}
+      <section className="portfolio-container py-10 lg:py-14">
         <Reveal>
           <div className="max-w-[590px] mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
@@ -449,24 +527,24 @@ export function HomeView({
           {services.map((service, idx) => (
             <Reveal key={service.id} delay={idx * 65}>
               <div
-                data-snp-select={service.layerName}
-                onClick={() => onNavigate("contact")}
-                className="snp-service-card rounded-[16px]"
+                data-pf-select={service.layerName}
+                onClick={() => onNavigate("work")}
+                className="pf-service-card rounded-[16px]"
               >
-                <div className="snp-service-media">
+                <div className="pf-service-media">
                   <ServiceVisual theme={service.visualTheme} />
-                  <div className="snp-service-scrim" />
+                  <div className="pf-service-scrim" />
                 </div>
 
-                <div className="snp-service-content">
-                  <h3 className="snp-service-title text-[20px] font-semibold tracking-[-0.03em]">
+                <div className="pf-service-content">
+                  <h3 className="pf-service-title text-[20px] font-semibold tracking-[-0.03em]">
                     {service.title}
                   </h3>
-                  <p className="snp-service-desc mt-2.5 text-[13px] leading-[1.5]">
+                  <p className="pf-service-desc mt-2.5 text-[13px] leading-[1.5]">
                     {service.description}
                   </p>
                   {service.timeline && (
-                    <span className="snp-service-pill mt-5 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-medium">
+                    <span className="pf-service-pill mt-5 inline-flex items-center rounded-full px-3.5 py-1.5 text-[12px] font-medium">
                       {service.timeline}
                     </span>
                   )}
@@ -478,7 +556,7 @@ export function HomeView({
       </section>
 
       {/* 5. ENGINEERING WORKFLOW (Zig-Zag + Animated Pipeline Noodles) */}
-      <section className="snapline-container py-10 lg:py-14">
+      <section className="portfolio-container py-10 lg:py-14">
         <Reveal>
           <div className="max-w-[600px] mb-10 lg:mb-12">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
@@ -498,7 +576,7 @@ export function HomeView({
                   className={`flex ${step.align === "right" ? "lg:justify-end" : "lg:justify-start"}`}
                 >
                   <div
-                    data-snp-select={`# Step ${step.num} / ${step.phase}`}
+                    data-pf-select={`# Step ${step.num} / ${step.phase}`}
                     className="grid w-full max-w-[740px] grid-cols-1 sm:grid-cols-2 overflow-hidden bg-white shadow-[0_12px_36px_-24px_rgba(0,0,0,0.2)]"
                   >
                     <div className="flex flex-col justify-between p-7 sm:p-8 min-h-[250px]">
@@ -531,7 +609,7 @@ export function HomeView({
       </section>
 
       {/* 6. ENGINEERING NOTES PREVIEW */}
-      <section className="snapline-container py-10 lg:py-14">
+      <section className="portfolio-container py-10 lg:py-14">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6 mb-8 lg:mb-10">
             <h2 className="text-[36px] sm:text-[48px] xl:text-[54px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#0a0a0a]">
@@ -548,22 +626,14 @@ export function HomeView({
             <Reveal key={article.id} delay={idx * 70}>
               <article onClick={() => onOpenNote(article)} className="group cursor-pointer">
                 <div
-                  data-snp-select={`# Note / ${article.category}`}
+                  data-pf-select={`# Note / ${article.category}`}
                   className="aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-[#ececec]"
                 >
                   <div
                     className="h-full w-full transition-transform duration-700 group-hover:scale-[1.04]"
                     style={{ transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)" }}
                   >
-                    {article.imageUrl ? (
-                      <img
-                        src={article.imageUrl}
-                        alt={article.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <JournalVisual theme={article.visualTheme} />
-                    )}
+                    <NoteCoverMedia article={article} />
                   </div>
                 </div>
                 <div className="mt-4 flex items-center gap-2.5 text-[12px] text-[#8a8a8a]">

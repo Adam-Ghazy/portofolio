@@ -47,6 +47,7 @@ export interface SectionCopy {
   notesTitle: string;
   notesSubtitle: string;
   experienceTitle: string;
+  experienceSubtitle: string;
   skillsTitle: string;
   contactTitle: string;
   contactSubtitle: string;
@@ -60,6 +61,7 @@ export interface PortfolioExperience {
   role: string;
   company: string;
   detail: string;
+  type?: "work" | "education";
 }
 
 export interface PortfolioToolkitItem {
@@ -85,6 +87,7 @@ export interface LivePortfolioData {
   stats: PortfolioStat[];
   coreStack: string[];
   toolkit: PortfolioToolkitItem[];
+  isLoaded: boolean;
 }
 
 const DEFAULT_PROFILE: PortfolioProfile = {
@@ -94,44 +97,46 @@ const DEFAULT_PROFILE: PortfolioProfile = {
   role: "Mobile, Frontend & Backend Developer",
   heroRoles: DEV_ROLES_CYCLE,
   heroIntro:
-    "I build resilient mobile apps, fast Next.js frontends, and clean Laravel REST APIs, turning messy business workflows into type-safe software that ships smoothly.",
+    "I build mobile and web applications with Flutter, Next.js, and Laravel, turning everyday workflows into clean, reliable software.",
   photoUrl: "/uploads/profile_hero.jpg",
   aboutHeading: "About me",
   aboutStatement:
-    "From clean relational schemas to 60fps mobile interfaces, I engineer reliable software that feels fast, scales cleanly and solves real operational problems.",
+    "From first concept to final launch, I build web and mobile apps that feel effortless, run reliably and simplify everyday workflows.",
   aboutBioParagraphs: [
-    "I'm Adam Ghazy Al Falah, a Mobile, Frontend & Backend Developer based in East Java, Indonesia.",
-    "A PENS graduate focused on shipping practical production software with Flutter, Next.js, TypeScript, Laravel, and clean REST APIs.",
+    "I'm Adam Ghazy Al Falah, a Mobile, Frontend, and Backend Developer based in East Java, Indonesia. I focus on turning manual operational workflows into fast, reliable digital products across Android, web, and REST APIs.",
+    "As an Informatics Engineering graduate from Politeknik Elektronika Negeri Surabaya (PENS), I have shipped production applications for PT. Industri Kereta Api (Persero), local government offices, and campus platforms using Flutter, Next.js, TypeScript, and Laravel.",
   ],
-  email: "adam@ghazy.dev",
+  email: "ghozyalfalah02@gmail.com",
   phone: "",
   location: "Madiun, Indonesia",
   linkedin: "https://www.linkedin.com/in/adamghazy",
-  github: "https://github.com",
+  github: "https://github.com/ghozyalfalah",
 };
 
 const DEFAULT_SECTION_COPY: SectionCopy = {
-  projectsTitle: "Selected projects",
+  projectsTitle: "All Project",
   projectsSubtitle:
-    "Production mobile apps, full-stack web dashboards, UI libraries, and hardened REST APIs built with clean architecture and measurable latency budgets.",
-  servicesTitle: "What I can build for you",
+    "Web and mobile applications I have built across campus platforms, public services, and enterprise operations.",
+  servicesTitle: "Areas of focus.",
   servicesSubtitle:
-    "End-to-end engineering from mobile screens to backend APIs, written to stay readable and fast long after launch day.",
-  processTitle: "How I take code to production",
+    "End-to-end software development across mobile apps, modern web interfaces, and dependable backend APIs.",
+  processTitle: "How I build software.",
   processSubtitle:
-    "A clear engineering path from schema design to deployment, wired like a delivery pipeline.",
-  notesTitle: "Notes on code & architecture",
+    "A structured workflow from understanding the problem to shipping reliable applications.",
+  notesTitle: "Engineering notes",
   notesSubtitle:
-    "Practical write-ups on Flutter offline sync, Next.js rendering performance, Laravel API architecture, and frontend motion craft.",
-  experienceTitle: "Experience & Background",
+    "Short notes on mobile development, frontend craft, and backend lessons from real projects.",
+  experienceTitle: "Experience & Education",
+  experienceSubtitle:
+    "Hands-on software engineering experience and formal informatics education.",
   skillsTitle: "Tech stack & tools",
-  contactTitle: "Get in touch",
+  contactTitle: "Let's connect",
   contactSubtitle:
-    "Need a developer to ship a Flutter app, Next.js product, or Laravel API, or hiring for your engineering team? Drop a short brief and I'll reply within 24 hours.",
-  contactAvailability: "Open for projects & full-time",
-  footerTitle: "Let's build together.",
+    "Open to full-time Mobile, Frontend, or Full-Stack Developer roles, as well as thoughtful project collaborations. Send a message and I will get back to you promptly.",
+  contactAvailability: "Open to full-time roles & collaborations",
+  footerTitle: "Let's work together.",
   footerSubtitle:
-    "Looking for a developer to engineer your next mobile app, web dashboard, or API, or join your team? Let's talk architecture and timelines.",
+    "Open to full-time Mobile, Frontend, or Full-Stack roles, as well as selected freelance projects.",
 };
 
 const DEFAULT_STATS: PortfolioStat[] = [
@@ -507,6 +512,7 @@ export function usePortfolioData(): LivePortfolioData {
     stats: DEFAULT_STATS,
     coreStack: CORE_STACK,
     toolkit: TOOLKIT_ITEMS,
+    isLoaded: false,
   });
 
   useEffect(() => {
@@ -543,6 +549,7 @@ export function usePortfolioData(): LivePortfolioData {
         const findSection = (slug: string) =>
           sections.find((s) => s.slug === slug) || {};
 
+        const hasHeroRecord = sections.some((s) => s.slug === "hero");
         const hero = findSection("hero");
         const about = findSection("about");
         const projectsSec = findSection("projects");
@@ -589,7 +596,9 @@ export function usePortfolioData(): LivePortfolioData {
           heroIntro: sanitizePunctuation(
             asTrimmedString(hero.subtitle) || DEFAULT_PROFILE.heroIntro
           ),
-          photoUrl: asTrimmedString(hero.image_url) || DEFAULT_PROFILE.photoUrl,
+          photoUrl: hasHeroRecord
+            ? asTrimmedString(hero.image_url)
+            : DEFAULT_PROFILE.photoUrl,
           aboutHeading: sanitizePunctuation(
             asTrimmedString(about.title) || DEFAULT_PROFILE.aboutHeading
           ),
@@ -632,6 +641,9 @@ export function usePortfolioData(): LivePortfolioData {
           experienceTitle: sanitizePunctuation(
             asTrimmedString(experienceSec.title) || DEFAULT_SECTION_COPY.experienceTitle
           ),
+          experienceSubtitle: sanitizePunctuation(
+            asTrimmedString(experienceSec.subtitle) || DEFAULT_SECTION_COPY.experienceSubtitle
+          ),
           skillsTitle: sanitizePunctuation(
             asTrimmedString(skillsSec.title) || DEFAULT_SECTION_COPY.skillsTitle
           ),
@@ -664,12 +676,14 @@ export function usePortfolioData(): LivePortfolioData {
             role: sanitizePunctuation(asTrimmedString(e.position) || "Software Developer"),
             company: sanitizePunctuation(asTrimmedString(e.company)),
             detail: sanitizePunctuation(asTrimmedString(e.description)),
+            type: "work" as const,
           })),
           ...rawEducation.map((ed) => ({
             period: sanitizePunctuation(asTrimmedString(ed.period)),
             role: sanitizePunctuation(asTrimmedString(ed.degree)),
             company: sanitizePunctuation(asTrimmedString(ed.institution)),
             detail: sanitizePunctuation(asTrimmedString(ed.description)),
+            type: "education" as const,
           })),
         ];
 
@@ -724,6 +738,7 @@ export function usePortfolioData(): LivePortfolioData {
           stats: mappedStats,
           coreStack,
           toolkit: mappedToolkit,
+          isLoaded: true,
         });
       }
     );

@@ -1,4 +1,4 @@
-export type SnaplinePage =
+export type PortfolioPage =
   | "home"
   | "work"
   | "case-study"
@@ -88,10 +88,10 @@ export interface FaqItem {
 }
 
 export const DEV_ROLES_CYCLE = [
+  "Mobile Developer",
+  "Frontend Developer",
+  "Backend Developer",
   "Full-Stack Developer",
-  "Flutter Engineer",
-  "Frontend Architect",
-  "REST API Builder",
 ];
 
 export const CORE_STACK = [
@@ -387,42 +387,42 @@ await recordHeartbeat({ id: target.id, ok: res.ok, latencyMs });`,
 export const SERVICES: ServiceItem[] = [
   {
     id: "mobile",
-    layerName: "# Service / Mobile App Dev",
-    title: "Mobile App Dev",
+    layerName: "# Focus / Mobile Development",
+    title: "Mobile Development",
     description:
-      "Cross-platform Flutter apps engineered for 60fps transitions, offline-first sync, and rock-solid state management.",
-    timeline: "Sprint: 3-5 weeks",
+      "Cross-platform Flutter apps built for smooth 60fps transitions, offline-first sync, and clean state management.",
+    timeline: "Flutter, Dart, Android",
     tags: ["Flutter", "Dart", "SQLite"],
     visualTheme: "mobile",
   },
   {
     id: "frontend",
-    layerName: "# Service / Frontend Architecture",
-    title: "Frontend Architecture",
+    layerName: "# Focus / Frontend Development",
+    title: "Frontend Development",
     description:
-      "Type-safe Next.js & React applications with responsive precision, tactile micro-interactions, and clean component systems.",
-    timeline: "Sprint: 2-4 weeks",
+      "Type-safe Next.js and React web interfaces with responsive precision, thoughtful interactions, and reusable components.",
+    timeline: "Next.js, React, TypeScript",
     tags: ["Next.js", "TypeScript", "Tailwind"],
     visualTheme: "frontend",
   },
   {
     id: "backend",
-    layerName: "# Service / Backend & REST APIs",
+    layerName: "# Focus / Backend & REST APIs",
     title: "Backend & REST APIs",
     description:
-      "Maintainable Laravel APIs, clean relational schemas, authentication flows, background queues, and payment integrations.",
-    timeline: "Sprint: 2-4 weeks",
-    tags: ["Laravel", "PostgreSQL", "Redis"],
+      "Maintainable Laravel APIs, normalized relational schemas, secure authentication, background queues, and data sync.",
+    timeline: "Laravel, MySQL, REST API",
+    tags: ["Laravel", "MySQL", "REST API"],
     visualTheme: "backend",
   },
   {
     id: "performance",
-    layerName: "# Service / Performance & Refactor",
-    title: "Performance & Refactor",
+    layerName: "# Focus / System & Performance",
+    title: "System & Performance",
     description:
-      "Profiling slow queries, trimming bundle sizes, untangling legacy state, and setting up automated CI checks.",
-    timeline: "Sprint: 1-2 weeks",
-    tags: ["Core Web Vitals", "SQL", "CI/CD"],
+      "Optimizing queries, trimming bundle sizes, refactoring legacy modules, and shipping reliable production releases.",
+    timeline: "Docker, Git, Production",
+    tags: ["Docker", "Git", "Production"],
     visualTheme: "performance",
   },
 ];
@@ -430,11 +430,11 @@ export const SERVICES: ServiceItem[] = [
 export const PROCESS_STEPS: ProcessStep[] = [
   {
     num: "01",
-    phase: "ARCHITECTURE",
-    triggerLabel: "rfc approved",
-    title: "Scope data models, APIs & edge cases",
+    phase: "DISCOVERY",
+    triggerLabel: "spec ready",
+    title: "Map workflows, data models & APIs",
     description:
-      "Before writing features, I map relational schemas, API contracts, auth boundaries, and failure states so nothing surprises us mid-sprint.",
+      "Before writing features, I map user flows, relational schemas, API contracts, and edge cases so the foundation stays clear.",
     align: "left",
     visualTheme: "architecture",
   },
@@ -442,29 +442,29 @@ export const PROCESS_STEPS: ProcessStep[] = [
     num: "02",
     phase: "BUILD",
     triggerLabel: "git push",
-    title: "Ship clean, type-safe vertical slices",
+    title: "Write clean, modular full-stack features",
     description:
-      "Frontend, mobile screens, and REST endpoints move forward together in small reviewable PRs you can test live every few days.",
+      "Mobile screens, web interfaces, and REST endpoints are developed together in small, readable commits with strong typing.",
     align: "right",
     visualTheme: "build",
   },
   {
     num: "03",
-    phase: "TEST & QA",
-    triggerLabel: "ci passed",
-    title: "Profile latency, offline flows & real devices",
+    phase: "TESTING",
+    triggerLabel: "qa passed",
+    title: "Verify edge cases, speed & real devices",
     description:
-      "Automated typechecks, API integration tests, slow-network throttling, and frame-rate profiling on real Android & desktop hardware.",
+      "Checking API reliability, slow-network behavior, responsive layouts, and smooth performance directly on real Android and desktop hardware.",
     align: "left",
     visualTheme: "qa",
   },
   {
     num: "04",
-    phase: "DEPLOY",
-    triggerLabel: "prod release",
-    title: "Zero-downtime launch & crisp handoff docs",
+    phase: "RELEASE",
+    triggerLabel: "shipped",
+    title: "Deploy reliably with clear documentation",
     description:
-      "Production rollout with environment checklists, error monitoring, and concise READMEs so any engineer can jump in confidently.",
+      "Shipping to production or Play Store with clean environment setups, monitoring, and concise documentation for future maintenance.",
     align: "right",
     visualTheme: "deploy",
   },
@@ -541,25 +541,28 @@ export const JOURNAL_ARTICLES: JournalArticle[] = [
 
 export const EXPERIENCE_ITEMS = [
   {
-    period: "2025 - NOW",
-    role: "Full-Stack & Mobile Developer",
-    company: "Independent & Contract Engineering",
+    period: "November 2025 - May 2026",
+    role: "Junior Software Developer Intern",
+    company: "PT. Industri Kereta Api (Persero)",
     detail:
-      "Building production Flutter mobile apps, Next.js + TypeScript web platforms, and Laravel REST backends for startups and SMEs.",
+      "Collaborated with Engineering, Operations, and Logistics teams on requirement gathering, feature development, REST API integrations, data synchronization, and production deployment.",
+    type: "work" as const,
   },
   {
-    period: "2024 - 2025",
-    role: "Junior Mobile & Web Developer",
-    company: "Production Software Delivery",
+    period: "June 2024 - July 2025",
+    role: "Bachelor of Applied Informatics Engineering",
+    company: "Electronic Engineering Polytechnic Institute of Surabaya (PENS)",
     detail:
-      "Delivered end-to-end POS, inventory, and internal workflow apps, owning database design, API integration, and UI polish.",
+      "Advanced curriculum covering mobile application architecture, distributed backend services, agile development, and production software deployment.",
+    type: "education" as const,
   },
   {
-    period: "2021 - 2024",
-    role: "Informatics / Software Engineering",
-    company: "Politeknik Elektronika Negeri Surabaya (PENS)",
+    period: "June 2021 - June 2024",
+    role: "Diploma in Informatics Engineering",
+    company: "Electronic Engineering Polytechnic Institute of Surabaya (PENS)",
     detail:
-      "Grounded in algorithms, mobile engineering, distributed APIs, and software architecture through hands-on team projects.",
+      "Core informatics engineering foundations including data structures, database design, fullstack web development, and mobile application engineering.",
+    type: "education" as const,
   },
 ];
 
@@ -598,19 +601,19 @@ export const TOOLKIT_ITEMS = [
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    q: "What stack do you specialize in for production projects?",
-    a: "My daily production stack is Flutter & Dart for mobile, Next.js / React / TypeScript for web frontends, and Laravel / Node.js with PostgreSQL or SQLite for REST APIs.",
+    q: "What stack do you work with most?",
+    a: "My core stack is Flutter & Dart for mobile apps, Next.js / React / TypeScript for web frontends, and Laravel with MySQL or SQLite for REST APIs.",
   },
   {
-    q: "Are you open to both freelance projects and full-time roles?",
-    a: "Yes! I'm available for scoped freelance product builds (MVP to production) as well as full-time Mobile, Frontend, or Full-Stack Developer roles, both remote and Indonesia-based.",
+    q: "What kind of roles or collaborations are you open to?",
+    a: "I'm open to full-time Mobile, Frontend, Backend, or Full-Stack Developer roles (remote or Indonesia-based), as well as selected collaborative projects.",
   },
   {
-    q: "Can you take a Figma design and engineer the full product end-to-end?",
-    a: "Absolutely. I pay close attention to spacing, typography, and micro-interactions while building the underlying database schema, authentication, and API endpoints.",
+    q: "What real-world systems have you shipped so far?",
+    a: "I have built and deployed production apps including FoodLAB (300+ active campus users on Google Play), a real-time public service queue app for local government, and internal digitalization systems during my internship at PT. Industri Kereta Api (Persero).",
   },
   {
-    q: "How do you keep code maintainable after handoff?",
-    a: "Strict TypeScript/Dart typing, modular folder boundaries, clean Git commit history, environment templates, and concise documentation so your team can extend features easily.",
+    q: "How do you approach collaborating with a team?",
+    a: "I value clear communication, structured Git workflows, readable typed code, and concise documentation so teammates across design, product, and engineering can move smoothly.",
   },
 ];
