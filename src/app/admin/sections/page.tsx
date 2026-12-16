@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { FileText, Image as ImageIcon, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { FileText, Image as ImageIcon, ImageOff, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { AdminPageHeader, AdminShell } from '@/components/admin/admin-shell'
@@ -19,6 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { SafeImage } from '@/components/ui/safe-image'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -82,10 +83,10 @@ const SECTION_CONFIGS: SectionConfig[] = [
   {
     slug: 'projects',
     label: 'Projects',
-    target: 'Home + Projects Page',
-    description: 'Section heading and subtitle for Selected Projects.',
+    target: 'Projects Page',
+    description: 'Section heading and subtitle for All Project.',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. Selected Projects',
+    titlePlaceholder: 'e.g. All Project',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
     subtitlePlaceholder: 'Brief lead-in for your featured work and case studies...',
@@ -98,7 +99,7 @@ const SECTION_CONFIGS: SectionConfig[] = [
     target: 'Home Capabilities',
     description: 'Section heading and subtitle for the Capabilities grid.',
     titleLabel: 'Section Title *',
-    titlePlaceholder: 'e.g. What I can build for you',
+    titlePlaceholder: 'e.g. Areas of focus.',
     showSubtitle: true,
     subtitleLabel: 'Subtitle',
     subtitlePlaceholder: 'Short summary of your mobile, web, and backend capabilities...',
@@ -134,8 +135,8 @@ const SECTION_CONFIGS: SectionConfig[] = [
   {
     slug: 'experience',
     label: 'Experience',
-    target: 'About Timeline',
-    description: 'Section heading and subtitle for the career timeline.',
+    target: 'Home + About Timeline',
+    description: 'Section heading and subtitle for Experience & Education shown on Home and About.',
     titleLabel: 'Section Title *',
     titlePlaceholder: 'e.g. Experience & Background',
     showSubtitle: true,
@@ -575,11 +576,16 @@ export default function SectionsPage() {
 
                 {formData.image_url && (
                   <div className="flex items-center gap-3 rounded-[10px] border border-border bg-card p-2.5">
-                    <img
-                      src={formData.image_url}
-                      alt="Hero portrait preview"
-                      className="h-16 w-16 rounded-[10px] border border-border object-cover"
-                    />
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border bg-muted">
+                      <SafeImage
+                        src={formData.image_url}
+                        alt="Hero portrait preview"
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <ImageOff className="h-5 w-5 text-muted-foreground" strokeWidth={1.6} />
+                        }
+                      />
+                    </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <Badge variant="active">Active Photo</Badge>
                       <p className="truncate text-label-sm text-muted-foreground">
@@ -626,11 +632,16 @@ export default function SectionsPage() {
                   <CardContent className="flex h-full flex-col justify-between gap-3 p-5">
                     <div className="flex items-start gap-3.5">
                       {section.image_url ? (
-                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[10px] border border-border bg-muted">
-                          <img
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border bg-muted">
+                          <SafeImage
                             src={section.image_url}
                             alt={section.title}
                             className="h-full w-full object-cover"
+                            fallback={
+                              <span className="text-label-section uppercase text-muted-foreground">
+                                {section.slug.slice(0, 3)}
+                              </span>
+                            }
                           />
                         </div>
                       ) : (

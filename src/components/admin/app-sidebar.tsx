@@ -158,7 +158,7 @@ export function AdminSidebarNav({
 }) {
   return (
     <div className="flex h-full flex-col">
-      {/* Brand header harmonized with Snapline portfolio identity */}
+      {/* Brand header harmonized with portfolio identity */}
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border px-5">
         <Link
           href="/admin"

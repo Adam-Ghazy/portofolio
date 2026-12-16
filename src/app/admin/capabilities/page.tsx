@@ -204,7 +204,6 @@ function CapabilitiesContent() {
         description: serviceForm.description.trim(),
         timeline: serviceForm.timeline.trim(),
         visual_theme: serviceForm.visual_theme || 'mobile',
-        tags: editingService?.tags ?? '',
         sort_order: editingService ? editingService.sort_order : services.length,
         is_active: editingService ? editingService.is_active : 1,
       }
@@ -699,10 +698,10 @@ function CapabilitiesContent() {
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="svc-timeline">Timeline Badge</Label>
+              <Label htmlFor="svc-timeline">Focus Stack Badge</Label>
               <Input
                 id="svc-timeline"
-                placeholder="Sprint: 3-5 weeks"
+                placeholder="e.g. Flutter, Dart, Android"
                 value={serviceForm.timeline}
                 onChange={(e) => setServiceForm({ ...serviceForm, timeline: e.target.value })}
               />

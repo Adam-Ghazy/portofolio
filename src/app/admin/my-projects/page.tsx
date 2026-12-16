@@ -8,6 +8,7 @@ import {
   Code2,
   ExternalLink,
   Film,
+  ImageOff,
   Images,
   Layers,
   Pencil,
@@ -35,6 +36,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { SafeImage } from '@/components/ui/safe-image'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -786,11 +788,16 @@ export default function ProjectsPage() {
 
               {formData.media.length === 0 && formData.image_url && (
                 <div className="flex items-center gap-3 rounded-[10px] border border-border bg-card p-2.5">
-                  <img
-                    src={formData.image_url}
-                    alt="Current cover"
-                    className="h-12 w-20 rounded-[8px] border border-border object-cover"
-                  />
+                  <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-muted">
+                    <SafeImage
+                      src={formData.image_url}
+                      alt="Current cover"
+                      className="h-full w-full object-cover"
+                      fallback={
+                        <ImageOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                      }
+                    />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <Badge variant="active">Cover URL</Badge>
                     <p className="mt-1 truncate text-label-sm text-muted-foreground">
@@ -825,10 +832,13 @@ export default function ProjectsPage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <img
+                        <SafeImage
                           src={m.url}
                           alt={m.caption || `Media ${idx + 1}`}
                           className="h-full w-full object-cover"
+                          fallback={
+                            <ImageOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                          }
                         />
                       )}
                     </div>
@@ -1077,10 +1087,18 @@ export default function ProjectsPage() {
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            <img
+                            <SafeImage
                               src={cover.url}
                               alt={p.title}
                               className="h-full w-full object-cover"
+                              fallback={
+                                <div className="flex flex-col items-center justify-center gap-1 px-2 text-center text-muted-foreground">
+                                  <Sparkles className="h-4 w-4" strokeWidth={1.5} />
+                                  <span className="text-[11px] font-medium">
+                                    {p.visual_type || 'Auto Artwork'}
+                                  </span>
+                                </div>
+                              }
                             />
                           )
                         ) : (

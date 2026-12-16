@@ -7,6 +7,7 @@ import {
   BookOpen,
   Calendar,
   Clock,
+  ImageOff,
   Pencil,
   Plus,
   Sparkles,
@@ -32,6 +33,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { SafeImage } from '@/components/ui/safe-image'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -460,11 +462,16 @@ export default function NotesPage() {
 
               {formData.image_url && (
                 <div className="flex items-center gap-3 rounded-[10px] border border-border bg-card p-2.5">
-                  <img
-                    src={formData.image_url}
-                    alt="Note cover preview"
-                    className="h-14 w-24 rounded-[8px] border border-border object-cover"
-                  />
+                  <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-muted">
+                    <SafeImage
+                      src={formData.image_url}
+                      alt="Note cover preview"
+                      className="h-full w-full object-cover"
+                      fallback={
+                        <ImageOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                      }
+                    />
+                  </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <Badge variant="active">Cover Attached</Badge>
                     <p className="truncate text-label-sm text-muted-foreground">
@@ -544,20 +551,19 @@ export default function NotesPage() {
                   <div className="flex flex-col gap-4 sm:flex-row">
                     {/* Cover thumbnail or theme badge */}
                     <div className="flex h-28 w-full shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border bg-sidebar sm:h-24 sm:w-36">
-                      {note.image_url ? (
-                        <img
-                          src={note.image_url}
-                          alt={note.title}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex flex-col items-center justify-center gap-1 px-2 text-center text-muted-foreground">
-                          <Sparkles className="h-4 w-4" strokeWidth={1.5} />
-                          <span className="text-[11px] font-medium capitalize">
-                            {note.visual_theme || 'offline'}
-                          </span>
-                        </div>
-                      )}
+                      <SafeImage
+                        src={note.image_url}
+                        alt={note.title}
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <div className="flex flex-col items-center justify-center gap-1 px-2 text-center text-muted-foreground">
+                            <Sparkles className="h-4 w-4" strokeWidth={1.5} />
+                            <span className="text-[11px] font-medium capitalize">
+                              {note.visual_theme || 'offline'}
+                            </span>
+                          </div>
+                        }
+                      />
                     </div>
 
                     {/* Note body */}

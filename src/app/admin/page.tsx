@@ -238,7 +238,7 @@ export default function AdminDashboard() {
       <div className="mx-auto max-w-[1400px] space-y-7">
         <AdminPageHeader
           title="Dashboard"
-          description="Live 1:1 overview of every section powering your Snapline portfolio."
+          description="Live 1:1 overview of every section powering your portfolio."
           actions={
             <div className="flex items-center gap-2.5">
               <Badge variant={loading ? 'pending' : 'active'}>
