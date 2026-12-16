@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ImageOff } from "lucide-react";
 import { SafeImage } from "@/components/ui/safe-image";
 import type { JournalArticle, ProjectItem, ProjectMediaItem } from "./data";
-import { JournalVisual, PortraitVisual, ProjectVisual } from "./Visuals";
+import { JournalVisual, PortraitVisual } from "./Visuals";
 
 export function isVideoUrl(url: string): boolean {
   return /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
@@ -33,7 +33,20 @@ export function ProjectCoverMedia({ project }: { project: ProjectItem }) {
       src={src && !isVideoUrl(src) ? src : ""}
       alt={project.title}
       className="h-full w-full object-cover"
-      fallback={<ProjectVisual type={project.visualType} />}
+      fallback={
+        <div
+          className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#121418]"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 22% 20%, rgba(214,255,63,0.18), transparent 46%), radial-gradient(circle at 80% 85%, rgba(92,130,255,0.2), transparent 50%)",
+          }}
+        >
+          <div className="flex h-32 w-48 flex-col items-center justify-center gap-3 rounded-2xl border border-white/15 bg-[#171a21]/95 text-white/70 shadow-xl sm:h-36 sm:w-56">
+            <ImageOff aria-hidden="true" className="h-8 w-8" strokeWidth={1.3} />
+            <span className="text-sm font-medium">No Image</span>
+          </div>
+        </div>
+      }
     />
   );
 }
