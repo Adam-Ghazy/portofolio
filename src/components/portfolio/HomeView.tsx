@@ -401,7 +401,7 @@ export function HomeView({
         <Reveal>
           <div className="rounded-[24px] bg-[#ececec] px-7 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16 lg:items-center">
-              {/* Giant Tilted Acid-Lime Duotone Polaroid (editorial polaroid scale) */}
+              {/* Giant Tilted Subtle Acid-Lime Tinted Polaroid (editorial polaroid scale) */}
               <div className="lg:col-span-5 flex justify-center">
                 <div
                   data-pf-select={`# Polaroid / ${profile.firstName}`}
