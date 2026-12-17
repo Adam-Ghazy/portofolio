@@ -798,8 +798,10 @@ export function ContactView({
   };
 
   return (
-    <div className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-14 items-start">
+    <div>
+      {/* Hero: Let's Connect + Contact Form */}
+      <section className="portfolio-container pf-hero py-8 lg:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 lg:items-center">
         {/* Left Column */}
         <div className="lg:col-span-6">
           <Reveal>
@@ -1009,11 +1011,12 @@ export function ContactView({
             </div>
           </Reveal>
         </div>
-      </div>
+        </div>
+      </section>
 
       {/* FAQ */}
       {faqs.length > 0 && (
-        <section className="mt-28">
+        <section className="portfolio-container pt-14 pb-24 lg:pt-20 lg:pb-32">
           <Reveal>
             <h2 className="text-center text-[36px] sm:text-[48px] font-semibold tracking-[-0.045em] text-[#0a0a0a] mb-12">
               Before you write

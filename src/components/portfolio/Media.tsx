@@ -157,20 +157,16 @@ export function PortraitMedia({
           alt={fullName}
           draggable={draggable}
           onError={() => setFailedSrc(normalizedSrc)}
-          className={className}
+          className={`${className} transition-[filter] duration-500 ease-out grayscale-[25%] contrast-[1.03] group-hover:grayscale-0 group-hover:contrast-100`}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[#d6ff3f] opacity-100 transition-opacity duration-500 ease-out group-hover:opacity-0"
-        >
-          <img
-            src={normalizedSrc}
-            alt=""
-            draggable={false}
-            onError={() => setFailedSrc(normalizedSrc)}
-            className="h-full w-full object-cover object-top scale-110 grayscale brightness-125 contrast-110 mix-blend-multiply"
-          />
-        </div>
+          className="pointer-events-none absolute inset-0 bg-[#d6ff3f]/15 mix-blend-multiply transition-opacity duration-500 ease-out group-hover:opacity-0"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a0a0a]/12 via-transparent to-transparent transition-opacity duration-500 ease-out group-hover:opacity-0"
+        />
       </>
     );
   }
