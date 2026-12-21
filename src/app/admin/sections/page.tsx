@@ -80,9 +80,9 @@ const SECTION_CONFIGS: SectionConfig[] = [
     subtitleLabel: 'Home Scroll-Reveal Statement',
     subtitlePlaceholder: 'High-impact statement revealed as visitors scroll the Home page...',
     showContent: true,
-    contentLabel: 'About Page Bio',
-    contentPlaceholder: 'Write your bio here. Separate paragraphs with a blank line.',
-    contentHint: 'Separate paragraphs with a blank line.',
+    contentLabel: 'About Bio Details',
+    contentPlaceholder: 'Add your background and experience. Separate paragraphs with a blank line.',
+    contentHint: 'Optional. Separate paragraphs with a blank line. Longer text can be expanded on the About page.',
     contentRows: 5,
     showImage: false,
   },
@@ -193,6 +193,7 @@ interface SectionFormState {
   title: string
   subtitle: string
   content: string
+  aboutIntro: string
   image_url: string
 }
 
@@ -201,6 +202,7 @@ const emptyForm: SectionFormState = {
   title: '',
   subtitle: '',
   content: '',
+  aboutIntro: '',
   image_url: '',
 }
 
@@ -238,12 +240,14 @@ export default function SectionsPage() {
   }
 
   function handleEdit(section: Section) {
+    const paragraphs = (section.content ?? '').trim().split(/\r?\n\s*\r?\n/)
     setEditing(section)
     setFormData({
       slug: section.slug,
       title: section.title ?? '',
       subtitle: section.subtitle ?? '',
-      content: section.content ?? '',
+      content: section.slug === 'about' ? paragraphs.slice(1).join('\n\n') : section.content ?? '',
+      aboutIntro: section.slug === 'about' ? paragraphs[0] : '',
       image_url: section.image_url ?? '',
     })
     setFormOpen(true)
@@ -300,6 +304,15 @@ export default function SectionsPage() {
       return
     }
 
+    if (slug === 'about' && formData.content.trim() && !formData.aboutIntro.trim()) {
+      toast.error('Add an About bio introduction before the details')
+      return
+    }
+    if (slug === 'about' && /\r?\n\s*\r?\n/.test(formData.aboutIntro.trim())) {
+      toast.error('Keep the About bio introduction to one paragraph')
+      return
+    }
+
     setSubmitting(true)
     try {
       const url = editing ? `/api/sections/${editing.id}` : '/api/sections'
@@ -308,7 +321,9 @@ export default function SectionsPage() {
         slug,
         title,
         subtitle: formData.subtitle.trim(),
-        content: formData.content.trim(),
+        content: slug === 'about'
+          ? [formData.aboutIntro.trim(), formData.content.trim()].filter(Boolean).join('\n\n')
+          : formData.content.trim(),
         image_url: formData.image_url.trim(),
         sort_order: editing ? editing.sort_order : sections.length,
         is_active: 1,
@@ -522,6 +537,24 @@ export default function SectionsPage() {
               </div>
             )}
 
+            {formData.slug === 'about' && (
+              <div className="space-y-1.5">
+                <Label htmlFor="sec-about-intro">About Bio Introduction</Label>
+                <Textarea
+                  id="sec-about-intro"
+                  rows={3}
+                  value={formData.aboutIntro}
+                  onChange={(e) => setFormData({ ...formData, aboutIntro: e.target.value })}
+                  placeholder="Introduce yourself and your main focus..."
+                  aria-describedby="sec-about-intro-hint"
+                  required={Boolean(formData.content.trim())}
+                />
+                <p id="sec-about-intro-hint" className="text-label-sm text-muted-foreground">
+                  One short paragraph, ideally within three lines on desktop. Shown in bold on the About page.
+                </p>
+              </div>
+            )}
+
             {(activeConfig ? activeConfig.showContent : true) && (
               <div className="space-y-1.5">
                 <Label htmlFor="sec-content">{activeConfig?.contentLabel ?? 'Content'}</Label>
@@ -531,9 +564,10 @@ export default function SectionsPage() {
                   value={formData.content}
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   placeholder={activeConfig?.contentPlaceholder ?? 'Additional section copy...'}
+                  aria-describedby={activeConfig?.contentHint ? 'sec-content-hint' : undefined}
                 />
                 {activeConfig?.contentHint && (
-                  <p className="text-label-sm text-muted-foreground">
+                  <p id="sec-content-hint" className="text-label-sm text-muted-foreground">
                     {activeConfig.contentHint}
                   </p>
                 )}

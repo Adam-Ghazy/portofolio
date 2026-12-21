@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import type { FaqItem, JournalArticle, ProjectItem, ServiceItem } from "./data";
 import type {
   PortfolioExperience,
@@ -75,6 +76,62 @@ function computeTimelineSpan(experiences: PortfolioExperience[]): string | null 
   return `${earliest} - ${latest}`;
 }
 
+function AboutBio({ paragraphs }: { paragraphs: string[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
+  const leadRef = useRef<HTMLParagraphElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const bioId = useId();
+
+  useEffect(() => {
+    const checkOverflow = () => {
+      const exceedsLines = (element: HTMLElement | null, lines: number) => {
+        if (!element) return false;
+        const lineHeight = parseFloat(window.getComputedStyle(element).lineHeight);
+        return element.scrollHeight > lineHeight * lines + 1;
+      };
+      setHasOverflow(exceedsLines(leadRef.current, 3) || exceedsLines(detailsRef.current, 4));
+    };
+    const observer = new ResizeObserver(checkOverflow);
+    if (leadRef.current) observer.observe(leadRef.current);
+    if (detailsRef.current) observer.observe(detailsRef.current);
+    checkOverflow();
+    return () => observer.disconnect();
+  }, [paragraphs]);
+
+  if (paragraphs.length === 0) return null;
+
+  return (
+    <div className="mt-8">
+      <div id={bioId}>
+        <p ref={leadRef} className={`text-[22px] sm:text-[28px] font-medium leading-[1.32] tracking-[-0.03em] text-[#0a0a0a] ${expanded ? "" : "line-clamp-3"}`}>
+          {paragraphs[0]}
+        </p>
+        {paragraphs.length > 1 && (
+          <div
+            ref={detailsRef}
+            className={`mt-4 space-y-4 text-[18px] sm:text-[21px] font-medium leading-[1.45] tracking-[-0.02em] text-[#525252] ${expanded ? "" : "max-h-[5.8em] overflow-hidden"}`}
+          >
+            {paragraphs.slice(1).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+          </div>
+        )}
+      </div>
+      {hasOverflow && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={bioId}
+          onClick={() => setExpanded((value) => !value)}
+          className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[#0a0a0a] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
+          {expanded ? "Show less" : "Read more"}
+          <ChevronDown aria-hidden="true" size={16} className={expanded ? "rotate-180" : ""} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 /* ==========================================================================
    1. About Page (/about)
    ========================================================================== */
@@ -123,22 +180,7 @@ export function AboutView({
               <SmartGuides wideHorizontal>{profile.aboutHeading}</SmartGuides>
             </h1>
 
-            {profile.aboutBioParagraphs.length > 0 && (
-              <div className="mt-8 space-y-4">
-                {profile.aboutBioParagraphs.map((paragraph, idx) => (
-                  <p
-                    key={idx}
-                    className={
-                      idx === 0
-                        ? "text-[22px] sm:text-[28px] font-medium leading-[1.32] tracking-[-0.03em] text-[#0a0a0a]"
-                        : "text-[18px] sm:text-[21px] font-medium leading-[1.45] tracking-[-0.02em] text-[#525252]"
-                    }
-                  >
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-            )}
+            <AboutBio paragraphs={profile.aboutBioParagraphs} />
 
             <div className="mt-8 flex flex-wrap gap-3">
               <RadialLink variant="solid" href="/contact">
