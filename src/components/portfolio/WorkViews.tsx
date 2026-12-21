@@ -7,7 +7,8 @@ import type { ProjectItem } from "./data";
 import type { PortfolioLoadStatus, SectionCopy } from "./usePortfolioData";
 import { getProjectHref } from "./routes";
 import { RadialLink, Reveal, SmartGuides } from "./Primitives";
-import { GalleryMediaAsset, ProjectCoverMedia } from "./Media";
+import { GalleryMediaAsset, ProjectCoverMedia, isVideoUrl } from "./Media";
+import { ImageViewer } from "./ImageViewer";
 
 /**
  * Validates that a project URL points to a specific, verifiable destination
@@ -374,12 +375,14 @@ export function CaseStudyView({
   );
   const hasApproachSection = Boolean(project.approach || project.codeSnippet);
 
-  const galleryMedia = useMemo(() => {
-    const all = project.media || [];
-    if (all.length <= 1) return [];
-    const filtered = all.filter((m, i) => !(i === 0 && m.url === project.imageUrl));
-    return filtered.length > 0 ? filtered : all;
-  }, [project.media, project.imageUrl]);
+  const galleryMedia = useMemo(() =>
+    (project.media || []).filter((item) => item.url !== project.imageUrl),
+  [project.media, project.imageUrl]);
+  const viewerImages = [
+    ...(project.imageUrl && !isVideoUrl(project.imageUrl) ? [{ url: project.imageUrl, alt: project.title }] : []),
+    ...galleryMedia.filter((item) => item.url && item.media_type !== "video" && !isVideoUrl(item.url))
+      .map((item, index) => ({ url: item.url, alt: item.caption || `${project.title} preview ${index + 1}`, caption: item.caption })),
+  ];
 
   return (
     <article className="portfolio-container pt-8 pb-24 lg:pt-12 lg:pb-32">
@@ -438,7 +441,9 @@ export function CaseStudyView({
           data-pf-select={`# Case Study / ${project.title}`}
           className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#ececec]"
         >
-          <ProjectCoverMedia project={project} />
+          {project.imageUrl && !isVideoUrl(project.imageUrl) ? (
+            <ImageViewer images={viewerImages} index={0}><ProjectCoverMedia project={project} /></ImageViewer>
+          ) : <ProjectCoverMedia project={project} />}
         </div>
       </Reveal>
 
@@ -591,7 +596,11 @@ export function CaseStudyView({
                     data-pf-select={`# Media / ${String(idx + 1).padStart(2, "0")}`}
                     className="aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#ececec]"
                   >
-                    <GalleryMediaAsset item={item} fallbackAlt={`${project.title} preview ${idx + 1}`} />
+                    {item.url && item.media_type !== "video" && !isVideoUrl(item.url) ? (
+                      <ImageViewer images={viewerImages} index={viewerImages.findIndex((image) => image.url === item.url)}>
+                        <GalleryMediaAsset item={item} fallbackAlt={`${project.title} preview ${idx + 1}`} />
+                      </ImageViewer>
+                    ) : <GalleryMediaAsset item={item} fallbackAlt={`${project.title} preview ${idx + 1}`} />}
                   </div>
                   {item.caption && (
                     <figcaption className="mt-3 text-[13px] text-[#525252]">

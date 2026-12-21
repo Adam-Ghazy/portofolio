@@ -22,6 +22,7 @@ import {
   StatusPill,
 } from "./Primitives";
 import { NoteCoverMedia, PortraitMedia } from "./Media";
+import { ImageViewer } from "./ImageViewer";
 import { ServiceVisual } from "./Visuals";
 
 /* ==========================================================================
@@ -693,7 +694,11 @@ export function NoteDetailView({
           data-pf-select={`# Note / ${note.category}`}
           className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#ececec]"
         >
-          <NoteCover article={note} />
+          {note.imageUrl ? (
+            <ImageViewer images={[{ url: note.imageUrl, alt: note.title }]} index={0}>
+              <NoteCover article={note} />
+            </ImageViewer>
+          ) : <NoteCover article={note} />}
         </div>
       </Reveal>
 
