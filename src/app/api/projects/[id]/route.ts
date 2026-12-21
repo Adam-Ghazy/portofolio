@@ -107,6 +107,19 @@ export async function PUT(
     body.image_url !== undefined
       ? resolveImageUrl(body.image_url, body.media)
       : resolveImageUrl(existing.image_url, body.media);
+  if (body.detail_image_url !== undefined && body.detail_image_url !== null && typeof body.detail_image_url !== 'string') {
+    return NextResponse.json({ error: 'Detail cover image must be a string or null' }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
+  }
+  const detailImageUrl =
+    body.detail_image_url !== undefined
+      ? typeof body.detail_image_url === 'string' ? body.detail_image_url.trim() : ''
+      : String(existing.detail_image_url ?? '');
+  if (detailImageUrl && isDisallowedMediaExtension(detailImageUrl)) {
+    return NextResponse.json(
+      { error: 'Detail cover image uses an unsupported format (.svg and .mkv are not allowed)' },
+      { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+    );
+  }
   if (imageUrl && isDisallowedMediaExtension(imageUrl)) {
     return NextResponse.json(
       { error: 'Cover image uses an unsupported format (.svg and .mkv are not allowed)' },
@@ -170,7 +183,7 @@ export async function PUT(
        SET title=?, tagline=?, description=?,
            category=?, architecture=?, paragraph1=?,
            problem=?, solution=?, impact=?,
-           metrics=?, code_snippet=?, quote=?, image_url=?, visual_type=?,
+           metrics=?, code_snippet=?, quote=?, image_url=?, detail_image_url=?, visual_type=?,
            year=?, role=?, tags=?, link=?, sort_order=?, is_active=?,
            updated_at=CURRENT_TIMESTAMP
        WHERE id=?`
@@ -188,6 +201,7 @@ export async function PUT(
       codeSnippetJson,
       quoteJson,
       imageUrl,
+      detailImageUrl,
       visualType,
       year,
       role,

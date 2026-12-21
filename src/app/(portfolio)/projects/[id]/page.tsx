@@ -28,13 +28,14 @@ export async function generateMetadata({
     project.summary ||
     project.overview ||
     `${project.title} engineering case study.`;
+  const detailImageUrl = project.detailImageUrl || project.imageUrl;
   const ogImages =
-    project.imageUrl && !isVideoUrl(project.imageUrl)
+    detailImageUrl && !isVideoUrl(detailImageUrl)
       ? [
           {
-            url: project.imageUrl.startsWith("http")
-              ? project.imageUrl
-              : buildAbsoluteUrl(project.imageUrl),
+            url: detailImageUrl.startsWith("http")
+              ? detailImageUrl
+              : buildAbsoluteUrl(detailImageUrl),
             alt: project.title,
           },
         ]

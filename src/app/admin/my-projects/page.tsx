@@ -51,6 +51,7 @@ import {
   isAllowedImageMime,
   isAllowedVideoMime,
   isVideoUrl,
+  IMAGE_ACCEPT_ATTR,
   MAX_IMAGE_SIZE_BYTES,
   MAX_VIDEO_SIZE_BYTES,
   PROJECT_MEDIA_ACCEPT_ATTR,
@@ -76,6 +77,7 @@ interface ProjectFormState {
   tagline: string
   description: string
   image_url: string
+  detail_image_url: string
   paragraph1: string
   problem: string
   solution: string
@@ -104,6 +106,7 @@ const emptyForm: ProjectFormState = {
   tagline: '',
   description: '',
   image_url: '',
+  detail_image_url: '',
   paragraph1: '',
   problem: '',
   solution: '',
@@ -154,6 +157,7 @@ export default function ProjectsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [uploadingMedia, setUploadingMedia] = useState(false)
+  const [uploadingDetailImage, setUploadingDetailImage] = useState(false)
 
   useEffect(() => {
     fetchProjects()
@@ -198,6 +202,7 @@ export default function ProjectsPage() {
       tagline: p.tagline ?? '',
       description: p.description ?? '',
       image_url: p.image_url ?? '',
+      detail_image_url: p.detail_image_url ?? '',
       paragraph1: p.paragraph1 ?? '',
       problem: p.problem ?? '',
       solution: p.solution ?? '',
@@ -284,6 +289,7 @@ export default function ProjectsPage() {
         tagline: formData.tagline.trim(),
         description: formData.description.trim(),
         image_url: coverUrl,
+        detail_image_url: formData.detail_image_url.trim(),
         paragraph1: formData.paragraph1.trim(),
         problem: formData.problem.trim(),
         solution: formData.solution.trim(),
@@ -401,6 +407,43 @@ export default function ProjectsPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to upload media')
     } finally {
       setUploadingMedia(false)
+      e.target.value = ''
+    }
+  }
+
+  async function handleDetailImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!isAllowedImageMime(file.type)) {
+      toast.error(`Unsupported file type. Use an image format: ${ALLOWED_MEDIA_LABELS}.`)
+      e.target.value = ''
+      return
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      toast.error('Image exceeds 5MB limit.')
+      e.target.value = ''
+      return
+    }
+
+    setUploadingDetailImage(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+
+      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.error || 'Upload failed')
+      }
+      const data = await res.json()
+      setFormData((prev) => ({ ...prev, detail_image_url: data.url }))
+      toast.success('Detail image uploaded and converted to WebP')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload detail image')
+    } finally {
+      setUploadingDetailImage(false)
       e.target.value = ''
     }
   }
@@ -798,6 +841,69 @@ export default function ProjectsPage() {
               <p className="text-label-sm text-muted-foreground">
                 Supported formats: {ALLOWED_MEDIA_LABELS}. Images convert to WebP automatically (max 5MB). Videos max 50MB. First item is used as the project cover.
               </p>
+
+              <div className="space-y-2 rounded-[10px] border border-border bg-card p-3">
+                <div>
+                  <h4 className="text-[13px] font-medium text-foreground">Case Study Detail Image</h4>
+                  <p className="mt-0.5 text-label-sm text-muted-foreground">
+                    Optional image for the project detail page. When unset, the detail page uses the project&apos;s list/gallery cover.
+                  </p>
+                </div>
+                {formData.detail_image_url ? (
+                  <div className="flex items-center gap-3 rounded-[10px] border border-border bg-background p-2.5">
+                    <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-muted">
+                      <SafeImage
+                        src={formData.detail_image_url}
+                        alt="Case study detail image preview"
+                        className="h-full w-full object-cover"
+                        fallback={
+                          <ImageOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.6} />
+                        }
+                      />
+                    </div>
+                    <p className="min-w-0 flex-1 truncate text-label-sm text-muted-foreground">
+                      {formData.detail_image_url}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setFormData((prev) => ({ ...prev, detail_image_url: '' }))}
+                      aria-label="Clear case study detail image"
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-label-sm text-muted-foreground">Using the list/gallery cover as the detail image.</p>
+                )}
+                <label className="block cursor-pointer">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="pointer-events-none w-full"
+                    disabled={uploadingDetailImage}
+                    asChild
+                  >
+                    <span>
+                      <Upload className="mr-2 h-4 w-4" strokeWidth={1.6} />
+                      {uploadingDetailImage ? 'Uploading detail image...' : formData.detail_image_url ? 'Replace Detail Image' : 'Upload Detail Image'}
+                    </span>
+                  </Button>
+                  <input
+                    type="file"
+                    onChange={handleDetailImageUpload}
+                    className="hidden"
+                    accept={IMAGE_ACCEPT_ATTR}
+                    disabled={uploadingDetailImage}
+                    aria-label="Upload case study detail image"
+                  />
+                </label>
+                <p className="text-label-sm text-muted-foreground">
+                  Image formats only, max 5MB. This does not change the list/gallery cover.
+                </p>
+              </div>
 
               {formData.media.length === 0 && formData.image_url && (
                 <div className="flex items-center gap-3 rounded-[10px] border border-border bg-card p-2.5">

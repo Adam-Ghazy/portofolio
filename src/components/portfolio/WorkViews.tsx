@@ -375,11 +375,12 @@ export function CaseStudyView({
   );
   const hasApproachSection = Boolean(project.approach || project.codeSnippet);
 
+  const detailImageUrl = project.detailImageUrl || project.imageUrl;
   const galleryMedia = useMemo(() =>
-    (project.media || []).filter((item) => item.url !== project.imageUrl),
-  [project.media, project.imageUrl]);
+    (project.media || []).filter((item) => item.url !== detailImageUrl),
+  [project.media, detailImageUrl]);
   const viewerImages = [
-    ...(project.imageUrl && !isVideoUrl(project.imageUrl) ? [{ url: project.imageUrl, alt: project.title }] : []),
+    ...(detailImageUrl && !isVideoUrl(detailImageUrl) ? [{ url: detailImageUrl, alt: project.title }] : []),
     ...galleryMedia.filter((item) => item.url && item.media_type !== "video" && !isVideoUrl(item.url))
       .map((item, index) => ({ url: item.url, alt: item.caption || `${project.title} preview ${index + 1}`, caption: item.caption })),
   ];
@@ -441,9 +442,9 @@ export function CaseStudyView({
           data-pf-select={`# Case Study / ${project.title}`}
           className="mt-12 aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-[#ececec]"
         >
-          {project.imageUrl && !isVideoUrl(project.imageUrl) ? (
-            <ImageViewer images={viewerImages} index={0}><ProjectCoverMedia project={project} /></ImageViewer>
-          ) : <ProjectCoverMedia project={project} />}
+          {detailImageUrl && !isVideoUrl(detailImageUrl) ? (
+            <ImageViewer images={viewerImages} index={0}><ProjectCoverMedia project={{ ...project, imageUrl: detailImageUrl }} /></ImageViewer>
+          ) : <ProjectCoverMedia project={{ ...project, imageUrl: detailImageUrl }} />}
         </div>
       </Reveal>
 

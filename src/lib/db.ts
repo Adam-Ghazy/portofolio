@@ -4,7 +4,7 @@ import path from 'path';
 import bcrypt from 'bcryptjs';
 import { getDbPath } from './paths';
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 const DISALLOWED_BOOTSTRAP_PASSWORDS = new Set([
   'admin123',
@@ -206,6 +206,7 @@ function ensureSchemaTables(database: Database.Database): void {
       code_snippet TEXT DEFAULT '',
       quote TEXT DEFAULT '',
       image_url TEXT,
+      detail_image_url TEXT,
       visual_type TEXT DEFAULT '',
       year TEXT,
       role TEXT,
@@ -440,6 +441,14 @@ function runVersionedMigrations(database: Database.Database): void {
     });
     migrateV2();
     version = 2;
+  }
+
+  if (version < 3) {
+    const migrateV3 = database.transaction(() => {
+      addColumnIfMissing(database, 'projects', 'detail_image_url', 'TEXT');
+      setUserVersion(database, 3);
+    });
+    migrateV3();
   }
 }
 
