@@ -15,7 +15,7 @@ import {
   startNextServer,
 } from './helpers.mjs';
 
-test('Fresh DB bootstrap creates schema v2 with no hardcoded default password and supports explicit provisioning', async () => {
+test('Fresh DB bootstrap creates schema v3 with no hardcoded default password and supports explicit provisioning', async () => {
   const tmpDir = makeTempDir('pf-fresh-');
   const dbPath = path.join(tmpDir, 'nested', 'fresh.db');
   const uploadDir = path.join(tmpDir, 'uploads');
@@ -36,7 +36,7 @@ test('Fresh DB bootstrap creates schema v2 with no hardcoded default password an
     const db = new DatabaseSync(dbPath);
     try {
       const userVersion = db.prepare('PRAGMA user_version').get().user_version;
-      assert.equal(userVersion, 2);
+      assert.equal(userVersion, 3);
 
       const integrity = db.prepare('PRAGMA integrity_check').get();
       assert.equal(Object.values(integrity)[0], 'ok');
@@ -242,7 +242,7 @@ test('Legacy schema upgrade preserves empty experiences/education, missing exper
 
     const upgraded = new DatabaseSync(dbPath);
     try {
-      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 2);
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 3);
       assert.equal(Object.values(upgraded.prepare('PRAGMA integrity_check').get())[0], 'ok');
       assert.deepEqual(upgraded.prepare('PRAGMA foreign_key_check').all(), []);
 
@@ -402,7 +402,7 @@ test('Isolated copy of backed-up portfolio DB upgrades cleanly without data loss
 
     const db = new DatabaseSync(dbPath);
     try {
-      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
       assert.equal(Object.values(db.prepare('PRAGMA integrity_check').get())[0], 'ok');
       assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 

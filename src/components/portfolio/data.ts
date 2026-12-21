@@ -31,6 +31,7 @@ export interface ProjectItem {
   tagline: string;
   visualType: "pulsepay" | "trackflow" | "devkit" | "gatekeeper" | "fieldops" | "metricpulse";
   imageUrl?: string;
+  detailImageUrl?: string;
   media?: ProjectMediaItem[];
   link?: string;
   overview: string;

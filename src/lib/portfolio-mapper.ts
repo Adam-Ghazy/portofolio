@@ -369,6 +369,7 @@ export function mapDbProject(p: Record<string, unknown>, idx: number): ProjectIt
     tagline,
     visualType,
     imageUrl,
+    detailImageUrl: asTrimmedString(p.detail_image_url) || undefined,
     media,
     link,
     overview,

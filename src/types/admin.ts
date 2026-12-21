@@ -68,6 +68,7 @@ export interface Project {
   code_snippet?: ProjectCodeSnippet | null;
   quote?: ProjectQuote | null;
   image_url?: string;
+  detail_image_url?: string;
   visual_type?: string;
   year: string;
   role: string;
